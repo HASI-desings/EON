@@ -1,5 +1,4 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
 import { AREAS } from '../data/areas'
 
 /**
@@ -117,8 +116,7 @@ export function CityMap({ progress = 0, showRoute = true, showRider = true, labe
       {showRoute && (
         <g fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d={ROUTE_D} stroke="#FF8A1F" strokeOpacity="0.18" strokeWidth="9" />
-          <motion.path d={ROUTE_D} stroke="#FF8A1F" strokeWidth="3" filter={`url(#${id}-glow)`}
-            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, ease: [0.65, 0, 0.35, 1] }} />
+          <path d={ROUTE_D} pathLength={1} stroke="#FF8A1F" strokeWidth="3" filter={`url(#${id}-glow)`} className="route-draw" />
           <path d={ROUTE_D} stroke="#FFD9B0" strokeOpacity="0.6" strokeWidth="1.2" strokeDasharray="3 9" className="animate-dash" />
           <path d={ROUTE_D} pathLength={1} stroke="#3DDC97" strokeWidth="3.5" strokeDasharray={`${p} 1`} filter={`url(#${id}-glow)`} />
         </g>

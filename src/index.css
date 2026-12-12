@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+html, body, #root { height: 100%; }
+body {
+  @apply bg-ink font-sans text-cream antialiased;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+button { -webkit-tap-highlight-color: transparent; }
+input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type='number'] { -moz-appearance: textfield; }
+
+@layer components {
+  .glass { @apply border border-white/[0.06] bg-graphite/70 backdrop-blur-xl; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition active:scale-[.97] disabled:pointer-events-none; }
+  .btn-primary { @apply btn bg-saffron text-ink shadow-glow hover:brightness-110; }
+  .btn-ghost { @apply btn border border-white/[0.07] bg-white/[0.04] text-cream hover:bg-white/[0.08]; }
+  .chip { @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-medium; }
+  .label { @apply text-[10.5px] uppercase tracking-[0.14em] text-muted; }
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.scroll-thin::-webkit-scrollbar { width: 6px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 6px; }
+
+/* React Bits–style ShinyText */
+.shiny-text {
+  background: linear-gradient(110deg, currentColor 40%, #fff 50%, currentColor 60%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shine 3s linear infinite;
+}
+@keyframes shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+
+/* map route draws itself in */
+.route-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: route-draw 1.6s cubic-bezier(.65,0,.35,1) forwards; }
+@keyframes route-draw { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
