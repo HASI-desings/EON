@@ -822,3 +822,12 @@ language sql stable security definer set search_path = public, extensions as $$
   where r.id = p_restaurant and r.status = 'approved'
 $$;
 revoke execute on function public.order_context(uuid, uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.order_context(uuid, uuid, uuid) from public, anon, authenticated;
+
+/** Admin map: areas with lat/lng (PostgREST would return raw geography). */
+create or replace function public.admin_areas_geo() returns table (id uuid, zone_id uuid, name text, lat float8, lng float8)
+language sql stable security definer set search_path = public, extensions as $$
+  select a.id, a.zone_id, a.name, st_y(a.center::geometry), st_x(a.center::geometry) from areas a where is_admin() order by a.sort
+$$;
+revoke execute on function public.admin_areas_geo() from public, anon;
+grant execute on function public.admin_areas_geo() to authenticated;
