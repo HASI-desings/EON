@@ -775,3 +775,50 @@ begin
   return new;
 end $$;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
+
+-- ── Edge-function support (added after review) ──────────────────────────
+-- consume_rider_code used to RAISE after logging a failed attempt, which rolled the log back,
+-- so the rate limit never counted. It now returns a result and the attempt row is kept.
+alter table public.rider_code_attempts add column if not exists ip text;
+create index if not exists rider_code_attempts_ip_idx on public.rider_code_attempts (ip, created_at);
+drop function if exists public.consume_rider_code(text, text);
+create or replace function public.consume_rider_code(p_hash text, p_device text, p_ip text default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare rc rider_codes; r riders;
+begin
+  if (select count(*) from rider_code_attempts where not success and created_at > now() - interval '1 hour'
+        and (device_id = p_device or (p_ip is not null and ip = p_ip))) >= 10 then
+    return jsonb_build_object('ok', false, 'reason', 'too_many_attempts');
+  end if;
+  update rider_codes set redeemed_at = now()
+  where code_hash = p_hash and redeemed_at is null and revoked_at is null and expires_at > now()
+  returning * into rc;
+  if rc.id is not null then select * into r from riders where id = rc.rider_id and revoked_at is null; end if;
+  if r.id is null then
+    insert into rider_code_attempts (device_id, ip, success) values (p_device, p_ip, false);
+    return jsonb_build_object('ok', false, 'reason', 'code_invalid');
+  end if;
+  insert into rider_code_attempts (device_id, ip, success) values (p_device, p_ip, true);
+  return jsonb_build_object('ok', true, 'rider_id', r.id, 'full_name', r.full_name, 'restaurant_id', r.restaurant_id);
+end $$;
+revoke execute on function public.consume_rider_code(text, text, text) from public, anon, authenticated;
+
+/** Service-only: everything place-order needs about a restaurant + address, computed in PostGIS. */
+create or replace function public.order_context(p_restaurant uuid, p_address uuid, p_user uuid) returns jsonb
+language sql stable security definer set search_path = public, extensions as $$
+  select jsonb_build_object(
+    'restaurant_id', r.id, 'restaurant_name', r.name, 'plan', r.plan, 'min_order', r.min_order, 'prep_time_min', r.prep_time_min,
+    'hours', r.hours, 'holidays', r.holidays, 'is_busy', r.is_busy,
+    'accepting', restaurant_accepting(r.id),
+    'distance_km', round((st_distance(r.location, a.location) / 1000)::numeric, 2),
+    'in_radius', st_dwithin(r.location, a.location, r.delivery_radius_m),
+    'address_line', a.line, 'landmark', a.landmark, 'area', coalesce(ar.name, ''),
+    'lat', st_y(a.location::geometry), 'lng', st_x(a.location::geometry),
+    'customer_name', coalesce(p.full_name, ''), 'customer_phone', coalesce(p.phone, ''), 'credit_balance', p.credit_balance)
+  from restaurants r
+  join addresses a on a.id = p_address and a.user_id = p_user
+  join profiles p on p.id = p_user
+  left join areas ar on ar.id = a.area_id
+  where r.id = p_restaurant and r.status = 'approved'
+$$;
+revoke execute on function public.order_context(uuid, uuid, uuid) from public, anon, authenticated;
