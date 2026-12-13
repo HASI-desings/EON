@@ -41,3 +41,14 @@ export function alongRoute(route: LatLng[], t: number): LatLng {
   }
   return route[route.length - 1]
 }
+
+/** PostgREST returns geography columns as hex EWKB: 0101000020E6100000 + X(lng) + Y(lat) little-endian doubles. */
+export function parseEwkbPoint(hex: unknown): LatLng | null {
+  if (typeof hex !== 'string' || hex.length < 50) return parsePoint(hex)
+  const le = hex.slice(0, 2) === '01'
+  const hasSrid = (parseInt(hex.slice(le ? 8 : 2, le ? 10 : 4), 16) & 0x20) !== 0
+  const off = 2 + 8 + (hasSrid ? 8 : 0)
+  const dbl = (h: string) => { const b = new Uint8Array(8); for (let i = 0; i < 8; i++) b[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16); return new DataView(b.buffer).getFloat64(0, le) }
+  const lng = dbl(hex.slice(off, off + 16)), lat = dbl(hex.slice(off + 16, off + 32))
+  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null
+}

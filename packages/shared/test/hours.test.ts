@@ -34,3 +34,11 @@ describe('opening hours (Asia/Karachi)', () => {
     for (const s of slots) expect(isOpenAt(split, [], s)).toBe(true)
   })
 })
+
+import { parseEwkbPoint } from '../src'
+describe('geo', () => {
+  it('parses PostGIS EWKB hex points', () => {
+    const p = parseEwkbPoint('0101000020E61000008FC2F5285C3F52409A99999999194040')
+    expect(p!.lng).toBeCloseTo(72.99, 2); expect(p!.lat).toBeCloseTo(32.2, 2)
+  })
+})
