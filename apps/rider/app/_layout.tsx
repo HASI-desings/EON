@@ -1,6 +1,6 @@
 import { NotoNastaliqUrdu_400Regular, NotoNastaliqUrdu_700Bold } from '@expo-google-fonts/noto-nastaliq-urdu'
 import { PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, useFonts } from '@expo-google-fonts/plus-jakarta-sans'
-import { I18nProvider, Orbit, colors } from '@eon/native'
+import { I18nProvider, NotConfigured, Orbit, colors, configured } from '@eon/native'
 import { Stack, useRouter, useSegments } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -40,5 +40,6 @@ function Gate() {
 export default function Root() {
   const [loaded] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, NotoNastaliqUrdu_400Regular, NotoNastaliqUrdu_700Bold })
   if (!loaded) return null
+  if (!configured) return <I18nProvider><NotConfigured /></I18nProvider>
   return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><I18nProvider><StatusBar style="dark" /><Gate /></I18nProvider></SafeAreaProvider></GestureHandlerRootView>
 }

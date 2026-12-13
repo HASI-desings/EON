@@ -6,9 +6,11 @@ import { AppState } from 'react-native'
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL as string
 const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY as string
+/** False when the APK was built without Supabase config — apps show a setup notice instead of crashing. */
+export const configured = Boolean(url && key)
 
 export function makeClient(storageKey: string) {
-  const sb = createClient(url, key, { auth: { storage: AsyncStorage, storageKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+  const sb = createClient(url || 'https://not-configured.supabase.co', key || 'not-configured', { auth: { storage: AsyncStorage, storageKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
   // Refresh tokens only while the app is in the foreground (Supabase RN guidance).
   AppState.addEventListener('change', (s) => (s === 'active' ? sb.auth.startAutoRefresh() : sb.auth.stopAutoRefresh()))
   async function fn<T = any>(name: string, body: unknown): Promise<T> {

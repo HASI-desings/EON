@@ -86,3 +86,10 @@ export const s = StyleSheet.create({
   chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.surface, justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 })
+
+export const NotConfigured = () => (
+  <View style={{ flex: 1, backgroundColor: colors.canvas, justifyContent: 'center', padding: 28, gap: 12 }}>
+    <Txt size={22} weight="black">⚠️ EON isn’t configured</Txt>
+    <Txt color={colors.inkSoft}>This build was made without the server address/key, so it can’t connect. Please install the latest version from the EON download page.</Txt>
+  </View>
+)
