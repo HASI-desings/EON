@@ -1,0 +1,57 @@
+{
+  "name": "@eon/restaurant",
+  "productName": "EON Restaurant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EON Restaurant — orders, riders and menu for EON partner kitchens",
+  "author": "EON",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:web": "vite build",
+    "build:web:pages": "vite build --base=/EON/restaurant/ --outDir dist-pages",
+    "electron": "electron .",
+    "dist:mac": "vite build && electron-builder --mac --publish never",
+    "dist:win": "vite build && electron-builder --win --publish never",
+    "dist:linux": "vite build && electron-builder --linux AppImage --publish never",
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@eon/shared": "workspace:*",
+    "@eon/ui": "workspace:*",
+    "@fontsource/noto-nastaliq-urdu": "5.3.1",
+    "@fontsource/plus-jakarta-sans": "5.3.1",
+    "@supabase/supabase-js": "2.120.0",
+    "electron-updater": "^6.8.11",
+    "framer-motion": "^15.0.2",
+    "lucide-react": "^1.91.0",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^5.2.0",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "vite": "7.3.8"
+  },
+  "build": {
+    "appId": "pk.eon.restaurant",
+    "productName": "EON Restaurant",
+    "artifactName": "EON-Restaurant-${version}-${os}-${arch}.${ext}",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["dist/**", "electron/**", "package.json"],
+    "extraMetadata": { "main": "electron/main.cjs" },
+    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "category": "public.app-category.business", "icon": "build/icon.icns", "identity": null },
+    "dmg": { "title": "EON Restaurant", "background": null },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "EON Restaurant" },
+    "linux": { "icon": "build/icon.png", "category": "Office" },
+    "publish": [{ "provider": "github", "owner": "HASI-desings", "repo": "EON" }]
+  }
+}

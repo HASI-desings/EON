@@ -1,0 +1,144 @@
+import { formatRs } from '@eon/shared'
+import { AnimatedItem } from '@eon/ui/web'
+import { AnimatePresence, motion } from 'framer-motion'
+import { CircleAlert, ImagePlus, Pencil, Plus, Tag, Trash2, X } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { PageHead, useRestaurant } from '../App'
+import { errorText, rpc, sb } from '../lib/sb'
+
+type Group = { id: 'fast_food' | 'desi' | 'dessert'; name_en: string }
+type DT = { id: string; group_id: string; name_en: string }
+
+export function Menu() {
+  const { r, role } = useRestaurant()
+  const canEdit = role !== 'cashier'
+  const [cats, setCats] = useState<any[]>([])
+  const [items, setItems] = useState<any[]>([])
+  const [groups, setGroups] = useState<Group[]>([]), [types, setTypes] = useState<DT[]>([])
+  const [edit, setEdit] = useState<any | null>(null)
+  const [err, setErr] = useState('')
+
+  const load = useCallback(async () => {
+    const [c, i, g, t] = await Promise.all([
+      sb.from('menu_categories').select('*').eq('restaurant_id', r.id).order('sort'),
+      sb.from('menu_items').select('*, item_variants(*), item_addons(*), menu_item_dish_types(dish_type_id)').eq('restaurant_id', r.id).order('sort'),
+      sb.from('dish_groups').select('id, name_en').order('sort'),
+      sb.from('dish_types').select('id, group_id, name_en').eq('active', true).order('sort'),
+    ])
+    setCats(c.data ?? []); setItems(i.data ?? []); setGroups((g.data ?? []) as Group[]); setTypes(t.data ?? [])
+  }, [r.id])
+  useEffect(() => { load() }, [load])
+
+  async function act(f: () => Promise<unknown>) { setErr(''); try { await f(); await load() } catch (e) { setErr(errorText(e)) } }
+  async function addCategory() {
+    const name = prompt('Category name (e.g. Burgers)')?.trim(); if (!name) return
+    act(async () => { const { error } = await sb.from('menu_categories').insert({ restaurant_id: r.id, name, sort: cats.length }); if (error) throw error })
+  }
+  const typeName = (id: string) => types.find((t) => t.id === id)?.name_en ?? ''
+
+  return (
+    <div>
+      <PageHead title="Menu">{canEdit && <><button className="btn btn-ghost" onClick={addCategory}><Plus size={16} aria-hidden /> Category</button>
+        <button className="btn btn-primary" disabled={!cats.length} onClick={() => setEdit({ category_id: cats[0]?.id, name: '', base_price: 0, dish_group_id: '', dish_type_ids: [], variants: [], addons: [], in_stock: true })}><Plus size={16} aria-hidden /> Item</button></>}</PageHead>
+      <div className="page">
+        {err && <div className="err" role="alert" style={{ marginBottom: 12 }}><CircleAlert size={16} aria-hidden />{err}</div>}
+        {!cats.length && <div className="empty">Start by adding a category, then your dishes. Every dish needs Food Finder tags so hungry customers can find it.</div>}
+        {cats.map((c) => (
+          <section key={c.id} style={{ marginBottom: 26 }}>
+            <div className="row between"><h2 style={{ margin: '0 0 10px' }}>{c.name}</h2>
+              {canEdit && <button className="btn btn-ghost btn-sm" aria-label={`Delete ${c.name}`} onClick={() => confirm(`Delete “${c.name}” and its items?`) && act(async () => { const { error } = await sb.from('menu_categories').delete().eq('id', c.id); if (error) throw error })}><Trash2 size={14} /></button>}
+            </div>
+            <div className="card">
+              <table className="t"><thead><tr><th>Dish</th><th>Food Finder</th><th>Price</th><th>In stock</th><th /></tr></thead><tbody>
+                <AnimatePresence>{items.filter((i) => i.category_id === c.id).map((i) => (
+                  <motion.tr key={i.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                    <td><div className="row">{i.image_url ? <img src={i.image_url} alt="" width={44} height={44} style={{ borderRadius: 10, objectFit: 'cover' }} /> : <div style={{ width: 44, height: 44, borderRadius: 10, background: 'var(--saffron-tint)' }} />}
+                      <div><b>{i.name}</b>{i.is_popular && <span className="chip" style={{ background: 'var(--sunshine-tint)', color: '#6B4A00', marginLeft: 6 }}>Popular</span>}<div className="muted" style={{ fontSize: 13 }}>{i.item_variants.length ? `${i.item_variants.length} sizes` : ''}{i.item_addons.length ? ` · ${i.item_addons.length} add-ons` : ''}</div></div></div></td>
+                    <td><div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>{i.menu_item_dish_types.map((t: any) => <span key={t.dish_type_id} className="chip" style={{ background: 'var(--green-tint)', color: 'var(--green-deep)' }}><Tag size={11} aria-hidden />{typeName(t.dish_type_id)}</span>)}</div></td>
+                    <td className="tabular">{formatRs(i.base_price)}</td>
+                    <td><button className={`toggle ${i.in_stock ? 'on' : ''}`} role="switch" aria-checked={i.in_stock} aria-label={`${i.name} in stock`} onClick={() => act(() => rpc('set_item_stock', { p_item: i.id, p_in_stock: !i.in_stock }))} /></td>
+                    <td>{canEdit && <button className="btn btn-ghost btn-sm" aria-label={`Edit ${i.name}`} onClick={() => setEdit({ ...i, dish_type_ids: i.menu_item_dish_types.map((t: any) => t.dish_type_id), variants: i.item_variants, addons: i.item_addons })}><Pencil size={14} /></button>}</td>
+                  </motion.tr>))}</AnimatePresence>
+              </tbody></table>
+            </div>
+          </section>))}
+      </div>
+      <AnimatePresence>{edit && <ItemEditor item={edit} cats={cats} groups={groups} types={types} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}</AnimatePresence>
+    </div>
+  )
+}
+
+function ItemEditor({ item, cats, groups, types, onClose, onSaved }: { item: any; cats: any[]; groups: Group[]; types: DT[]; onClose: () => void; onSaved: () => void }) {
+  const { r } = useRestaurant()
+  const [f, setF] = useState<any>(item)
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const set = (k: string, v: unknown) => setF((x: any) => ({ ...x, [k]: v }))
+  const toggleType = (id: string) => set('dish_type_ids', f.dish_type_ids.includes(id) ? f.dish_type_ids.filter((x: string) => x !== id) : [...f.dish_type_ids, id])
+
+  async function upload(file: File) {
+    if (file.size > 5 * 1024 * 1024) return setErr('Image must be under 5 MB')
+    const path = `restaurants/${r.id}/items/${crypto.randomUUID()}.${file.type.split('/')[1] ?? 'jpg'}`
+    const { error } = await sb.storage.from('media').upload(path, file, { contentType: file.type, upsert: false })
+    if (error) return setErr(error.message)
+    set('image_url', sb.storage.from('media').getPublicUrl(path).data.publicUrl)
+  }
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setErr('')
+    if (!f.dish_group_id || !f.dish_type_ids.length) return setErr('Pick a Food Finder group and at least one dish type.')
+    setBusy(true)
+    try {
+      await rpc('upsert_menu_item', { p: { ...f, id: f.id ?? null, base_price: Number(f.base_price),
+        variants: f.variants.map((v: any) => ({ name: v.name, price: Number(v.price), is_default: !!v.is_default })),
+        addons: f.addons.map((a: any) => ({ name: a.name, price: Number(a.price), max_qty: Number(a.max_qty ?? 1) })) } })
+      onSaved()
+    } catch (e) { setErr(errorText(e)) } finally { setBusy(false) }
+  }
+  const listEditor = (key: 'variants' | 'addons', label: string) => (
+    <div style={{ marginTop: 14 }}>
+      <div className="row between"><span className="label">{label}</span><button type="button" className="btn btn-ghost btn-sm" onClick={() => set(key, [...f[key], { name: '', price: 0, max_qty: 1 }])}><Plus size={14} aria-hidden /> Add</button></div>
+      {f[key].map((v: any, i: number) => (
+        <div key={i} className="row" style={{ marginBottom: 6 }}>
+          <input className="input" placeholder="Name" value={v.name} required onChange={(e) => set(key, f[key].map((x: any, j: number) => (j === i ? { ...x, name: e.target.value } : x)))} />
+          <input className="input" style={{ width: 120 }} type="number" min={0} aria-label="Price" value={v.price} onChange={(e) => set(key, f[key].map((x: any, j: number) => (j === i ? { ...x, price: e.target.value } : x)))} />
+          <button type="button" className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => set(key, f[key].filter((_: any, j: number) => j !== i))}><X size={14} /></button>
+        </div>))}
+    </div>)
+
+  return (
+    <>
+      <motion.div className="drawer-bg" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+      <motion.form className="drawer" onSubmit={save} initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ duration: 0.22 }}>
+        <div className="row between"><h2 style={{ margin: 0 }}>{f.id ? 'Edit dish' : 'New dish'}</h2><button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
+        <label className="row" style={{ marginTop: 14, cursor: 'pointer', gap: 12 }}>
+          {f.image_url ? <img src={f.image_url} alt="" width={72} height={72} style={{ borderRadius: 14, objectFit: 'cover' }} /> : <div style={{ width: 72, height: 72, borderRadius: 14, background: 'var(--saffron-tint)', display: 'grid', placeItems: 'center' }}><ImagePlus aria-hidden /></div>}
+          <span className="btn btn-ghost btn-sm">Upload photo</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        </label>
+        <label className="label" htmlFor="in" style={{ marginTop: 14 }}>Name</label><input id="in" className="input" required minLength={2} value={f.name} onChange={(e) => set('name', e.target.value)} />
+        <div className="grid2" style={{ marginTop: 12 }}>
+          <div><label className="label" htmlFor="ip">Price (Rs)</label><input id="ip" className="input" type="number" min={0} required value={f.base_price} onChange={(e) => set('base_price', e.target.value)} /></div>
+          <div><label className="label" htmlFor="ic">Category</label><select id="ic" className="input" value={f.category_id} onChange={(e) => set('category_id', e.target.value)}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+        </div>
+        <label className="label" htmlFor="id" style={{ marginTop: 12 }}>Description</label><textarea id="id" className="input" maxLength={300} value={f.description ?? ''} onChange={(e) => set('description', e.target.value)} />
+        <div className="card" style={{ padding: 14, marginTop: 14, border: '1.5px solid var(--saffron)' }}>
+          <div className="label">Food Finder group (required)</div>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>{groups.map((g) => <button type="button" key={g.id} className={`tag ${f.dish_group_id === g.id ? 'on' : ''}`} onClick={() => setF((x: any) => ({ ...x, dish_group_id: g.id, dish_type_ids: x.dish_group_id === g.id ? x.dish_type_ids : [] }))}>{g.name_en}</button>)}</div>
+          {f.dish_group_id && <><div className="label" style={{ marginTop: 12 }}>Dish types (pick at least one)</div>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>{types.filter((t) => t.group_id === f.dish_group_id).map((t) => <button type="button" key={t.id} className={`tag ${f.dish_type_ids.includes(t.id) ? 'on' : ''}`} aria-pressed={f.dish_type_ids.includes(t.id)} onClick={() => toggleType(t.id)}>{t.name_en}</button>)}</div></>}
+        </div>
+        {listEditor('variants', 'Sizes (optional — price replaces the base price)')}
+        {listEditor('addons', 'Add-ons (optional)')}
+        <div className="grid2" style={{ marginTop: 14 }}>
+          <div><label className="label" htmlFor="af">Available from</label><input id="af" className="input" type="time" value={f.available_from ?? ''} onChange={(e) => set('available_from', e.target.value)} /></div>
+          <div><label className="label" htmlFor="at">Available until</label><input id="at" className="input" type="time" value={f.available_to ?? ''} onChange={(e) => set('available_to', e.target.value)} /></div>
+        </div>
+        <label className="row" style={{ marginTop: 14 }}><input type="checkbox" checked={!!f.is_popular} onChange={(e) => set('is_popular', e.target.checked)} /> Mark as popular</label>
+        {err && <div className="err" role="alert" style={{ marginTop: 12 }}><CircleAlert size={16} aria-hidden />{err}</div>}
+        <div className="row" style={{ marginTop: 18 }}>
+          <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy}>{busy ? 'Saving…' : 'Save dish'}</button>
+          {f.id && <button type="button" className="btn btn-danger" onClick={async () => { if (!confirm('Delete this dish?')) return; const { error } = await sb.from('menu_items').delete().eq('id', f.id); if (error) setErr(errorText(error)); else onSaved() }}><Trash2 size={16} aria-hidden /> Delete</button>}
+        </div>
+      </motion.form>
+    </>
+  )
+}

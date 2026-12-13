@@ -19,7 +19,7 @@ revoke update on public.profiles from anon, authenticated;
 grant update (full_name, avatar_url, locale, expo_push_token) on public.profiles to authenticated;
 revoke update on public.restaurants from anon, authenticated;
 grant update (name, name_ur, description, phone, logo_url, cover_url, address_line, area_id, location, cuisines, price_level, min_order,
-  delivery_radius_m, prep_time_min, plan, hours, holidays, is_busy, is_paused, auto_print, setup_complete, updated_at) on public.restaurants to authenticated;
+  delivery_radius_m, prep_time_min, hours, holidays, is_busy, is_paused, auto_print, setup_complete, updated_at) on public.restaurants to authenticated;
 revoke insert, update, delete on public.orders, public.order_items, public.order_events, public.riders, public.rider_codes,
   public.reviews, public.promo_redemptions, public.rider_cash_handovers, public.audit_log, public.rider_code_attempts from anon, authenticated;
 
@@ -170,3 +170,14 @@ grant execute on function
   public.admin_set_restaurant_status(uuid, public.restaurant_status, text),
   public.admin_resolve_complaint(uuid, public.complaint_status, text, integer, integer)
 to authenticated;
+
+-- Plan decides commission + Food Finder visibility: admin-only.
+create or replace function public.admin_set_plan(p_restaurant uuid, p_plan public.plan_type) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'forbidden'; end if;
+  update restaurants set plan = p_plan, updated_at = now() where id = p_restaurant;
+  insert into audit_log (actor_id, action, entity, entity_id, details) values (auth.uid(), 'set_plan', 'restaurants', p_restaurant::text, jsonb_build_object('plan', p_plan));
+end $$;
+revoke execute on function public.admin_set_plan(uuid, public.plan_type) from public, anon;
+grant execute on function public.admin_set_plan(uuid, public.plan_type) to authenticated;

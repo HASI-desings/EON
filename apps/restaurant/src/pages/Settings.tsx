@@ -1,0 +1,107 @@
+import { DAY_NAMES, formatRs } from '@eon/shared'
+import { SpotlightCard } from '@eon/ui/web'
+import { CircleAlert, CircleCheck, Crown, Plus, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { PageHead, useRestaurant } from '../App'
+import { errorText, fn, rpc, sb } from '../lib/sb'
+
+export function Settings() {
+  const { r, role, reload } = useRestaurant()
+  const isOwner = role === 'owner'
+  const [f, setF] = useState<any>(r)
+  const [msg, setMsg] = useState(''), [err, setErr] = useState('')
+  const [fees, setFees] = useState<any>(null)
+  useEffect(() => { setF(r) }, [r])
+  useEffect(() => { sb.from('fee_settings').select('*').eq('id', 1).single().then(({ data }) => setFees(data)) }, [])
+
+  async function flags(p: { p_busy?: boolean; p_paused?: boolean }) {
+    try { await rpc('set_restaurant_flags', { p_restaurant: r.id, p_busy: p.p_busy ?? null, p_paused: p.p_paused ?? null }); await reload() } catch (e) { setErr(errorText(e)) }
+  }
+  async function save() {
+    setErr(''); setMsg('')
+    const { error } = await sb.from('restaurants').update({
+      name: f.name, phone: f.phone, description: f.description, min_order: Number(f.min_order), prep_time_min: Number(f.prep_time_min),
+      delivery_radius_m: Number(f.delivery_radius_m), hours: f.hours, auto_print: f.auto_print, updated_at: new Date().toISOString(),
+    }).eq('id', r.id)
+    if (error) setErr(errorText(error)); else { setMsg('Saved'); reload() }
+  }
+  const setHours = (d: number, i: 0 | 1, v: string) => setF((x: any) => ({ ...x, hours: { ...x.hours, [d]: [[i === 0 ? v : x.hours?.[d]?.[0]?.[0] ?? '12:00', i === 1 ? v : x.hours?.[d]?.[0]?.[1] ?? '23:00']] } }))
+
+  return (
+    <div>
+      <PageHead title="Settings" />
+      <div className="page" style={{ display: 'grid', gap: 14, maxWidth: 980 }}>
+        <div className="card" style={{ padding: 18 }}>
+          <b>Right now</b>
+          <div className="row between" style={{ marginTop: 12 }}><div><b>Busy mode</b><div className="muted" style={{ fontSize: 14 }}>Customers see longer delivery times.</div></div><button className={`toggle ${r.is_busy ? 'on' : ''}`} role="switch" aria-checked={r.is_busy} aria-label="Busy mode" onClick={() => flags({ p_busy: !r.is_busy })} /></div>
+          <div className="row between" style={{ marginTop: 12 }}><div><b>Pause new orders</b><div className="muted" style={{ fontSize: 14 }}>You disappear from EON until you resume.</div></div><button className={`toggle ${r.is_paused ? 'on' : ''}`} role="switch" aria-checked={r.is_paused} aria-label="Pause new orders" onClick={() => flags({ p_paused: !r.is_paused })} /></div>
+          <div className="row between" style={{ marginTop: 12 }}><div><b>Auto-print receipt on accept</b><div className="muted" style={{ fontSize: 14 }}>Uses your default 80 mm printer.</div></div><button className={`toggle ${f.auto_print ? 'on' : ''}`} role="switch" aria-checked={!!f.auto_print} aria-label="Auto print" onClick={() => setF({ ...f, auto_print: !f.auto_print })} /></div>
+        </div>
+        {isOwner && <div className="card" style={{ padding: 18 }}>
+          <b>Restaurant</b>
+          <div className="grid2" style={{ marginTop: 12 }}>
+            <div><label className="label" htmlFor="sn">Name</label><input id="sn" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+            <div><label className="label" htmlFor="sp">Phone</label><input id="sp" className="input" value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
+            <div><label className="label" htmlFor="sm">Minimum order (Rs)</label><input id="sm" className="input" type="number" min={0} value={f.min_order} onChange={(e) => setF({ ...f, min_order: e.target.value })} /></div>
+            <div><label className="label" htmlFor="st">Usual prep time (min)</label><input id="st" className="input" type="number" min={5} max={120} value={f.prep_time_min} onChange={(e) => setF({ ...f, prep_time_min: e.target.value })} /></div>
+            <div><label className="label" htmlFor="sr">Delivery radius (km)</label><input id="sr" className="input" type="number" min={0.5} max={30} step={0.5} value={f.delivery_radius_m / 1000} onChange={(e) => setF({ ...f, delivery_radius_m: Math.round(Number(e.target.value) * 1000) })} /></div>
+          </div>
+          <label className="label" htmlFor="sd" style={{ marginTop: 12 }}>Description</label><textarea id="sd" className="input" value={f.description ?? ''} onChange={(e) => setF({ ...f, description: e.target.value })} />
+          <div className="label" style={{ marginTop: 14 }}>Opening hours (Pakistan time · close before open = past midnight · 00:00–00:00 = 24 h)</div>
+          {DAY_NAMES.map((d, i) => (
+            <div key={d} className="row" style={{ marginBottom: 6 }}><span style={{ width: 110 }}>{d}</span>
+              <input className="input" style={{ width: 140 }} type="time" aria-label={`${d} opens`} value={f.hours?.[i]?.[0]?.[0] ?? ''} onChange={(e) => setHours(i, 0, e.target.value)} />
+              <span>–</span><input className="input" style={{ width: 140 }} type="time" aria-label={`${d} closes`} value={f.hours?.[i]?.[0]?.[1] ?? ''} onChange={(e) => setHours(i, 1, e.target.value)} />
+              <button className="btn btn-ghost btn-sm" onClick={() => setF((x: any) => ({ ...x, hours: { ...x.hours, [i]: [] } }))}>Closed</button></div>))}
+        </div>}
+        {(err || msg) && <div className={err ? 'err' : 'chip'} role="status" style={msg ? { background: 'var(--green-tint)', color: 'var(--green-deep)', padding: 10 } : undefined}>{err ? <><CircleAlert size={16} aria-hidden />{err}</> : <><CircleCheck size={16} aria-hidden />{msg}</>}</div>}
+        <div><button className="btn btn-primary" onClick={save}>Save changes</button></div>
+
+        <PlanBilling plan={r.plan} fees={fees} />
+        {isOwner && <Staff />}
+      </div>
+    </div>
+  )
+}
+
+function PlanBilling({ plan, fees }: { plan: string; fees: any }) {
+  const plans = [
+    { id: 'own_delivery', name: 'Own Delivery', price: `${fees?.commission_own_delivery_pct ?? 0}% commission`, perks: ['Your own ordering link', 'Your riders deliver', 'Kitchen + rider apps'] },
+    { id: 'marketplace', name: 'Marketplace', price: `${fees?.commission_marketplace_pct ?? 10}% commission`, perks: ['Listed in the EON customer app', 'Shown in Food Finder', 'Promos & featured slots'] },
+  ]
+  return (
+    <div className="card" style={{ padding: 18 }}>
+      <b>Plan & billing</b>
+      <div className="grid2" style={{ marginTop: 12 }}>
+        {plans.map((p) => (
+          <SpotlightCard key={p.id} style={{ padding: 16, border: plan === p.id ? '2px solid var(--saffron)' : undefined }}>
+            <div className="row between"><b style={{ fontSize: 18 }}>{p.name}</b>{plan === p.id && <span className="chip" style={{ background: 'var(--saffron-tint)', color: 'var(--saffron-deep)' }}><Crown size={13} aria-hidden /> Current</span>}</div>
+            <div className="muted" style={{ margin: '4px 0 8px' }}>{p.price}</div>
+            {p.perks.map((x) => <div key={x} className="row" style={{ fontSize: 14 }}><CircleCheck size={14} color="var(--green)" aria-hidden /> {x}</div>)}
+          </SpotlightCard>))}
+      </div>
+      <p className="muted" style={{ fontSize: 14 }}>Featured slot: {formatRs(fees?.featured_slot_fee_monthly ?? 5000)}/month. To switch plans, message EON support on WhatsApp — plan changes are confirmed by our team.</p>
+    </div>
+  )
+}
+
+function Staff() {
+  const { r } = useRestaurant()
+  const [list, setList] = useState<any[]>([]), [f, setF] = useState({ email: '', password: '', full_name: '', role: 'cashier' }), [err, setErr] = useState('')
+  const load = useCallback(() => { sb.from('restaurant_staff').select('user_id, role, profiles(full_name)').eq('restaurant_id', r.id).then(({ data }) => setList(data ?? [])) }, [r.id])
+  useEffect(() => { load() }, [load])
+  return (
+    <div className="card" style={{ padding: 18 }}>
+      <b>Staff logins</b>
+      <table className="t" style={{ marginTop: 8 }}><tbody>{list.map((s) => <tr key={s.user_id}><td>{s.profiles?.full_name ?? '—'}</td><td style={{ textTransform: 'capitalize' }}>{s.role}</td>
+        <td style={{ textAlign: 'right' }}>{s.role !== 'owner' && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={async () => { try { await fn('restaurant-admin', { action: 'remove_staff', restaurant_id: r.id, user_id: s.user_id }); load() } catch (e) { setErr(errorText(e)) } }}><Trash2 size={14} /></button>}</td></tr>)}</tbody></table>
+      <form className="grid4" style={{ marginTop: 12, alignItems: 'end' }} onSubmit={async (e) => { e.preventDefault(); setErr(''); try { await fn('restaurant-admin', { action: 'add_staff', restaurant_id: r.id, ...f }); setF({ email: '', password: '', full_name: '', role: 'cashier' }); load() } catch (e) { setErr(errorText(e)) } }}>
+        <input className="input" placeholder="Name" aria-label="Staff name" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
+        <input className="input" placeholder="Email" aria-label="Staff email" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        <input className="input" placeholder="Password (8+)" aria-label="Staff password" type="password" minLength={8} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        <div className="row"><select className="input" aria-label="Role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="cashier">Cashier</option><option value="manager">Manager</option></select><button className="btn btn-primary" aria-label="Add staff"><Plus size={16} /></button></div>
+      </form>
+      {err && <div className="err" role="alert" style={{ marginTop: 10 }}><CircleAlert size={16} aria-hidden />{err}</div>}
+    </div>
+  )
+}
