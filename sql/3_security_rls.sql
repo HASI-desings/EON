@@ -134,3 +134,39 @@ grant update (read_at) on public.notifications to authenticated;
 create policy "own waitlist" on public.waitlist_interest for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "admin waitlist" on public.waitlist_interest for select using (is_admin());
 create policy "admin audit" on public.audit_log for select using (is_admin());
+
+-- ── Function hardening (deny by default, then explicit grants) ─────────
+alter function public.is_open_at(jsonb, date[], timestamptz) set search_path = public;
+alter function public.item_available_now(time, time, timestamptz) set search_path = public;
+alter function public.order_transition_allowed(public.order_status, public.order_status) set search_path = public;
+alter function public.actor_transition_allowed(text, public.order_status, public.order_status) set search_path = public;
+alter function public.orders_before_update() set search_path = public;
+alter function public.check_item_tag_group() set search_path = public;
+alter function public.check_item_tagged() set search_path = public;
+
+revoke execute on all functions in schema public from public, anon, authenticated;
+alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
+
+-- read helpers used inside RLS policies + public discovery (browsing works signed-out)
+grant execute on function
+  public.is_admin(), public.is_staff_of(uuid, public.staff_role[]), public.my_restaurant_ids(), public.current_rider_id(),
+  public.app_env(), public.is_open_at(jsonb, date[], timestamptz), public.item_available_now(time, time, timestamptz),
+  public.restaurant_has_rider(uuid), public.restaurant_accepting(uuid, timestamptz), public.delivery_fee_for(numeric),
+  public.order_transition_allowed(public.order_status, public.order_status),
+  public.discover_restaurants(double precision, double precision), public.food_finder_candidates(double precision, double precision),
+  public.available_dish_types(double precision, double precision), public.search_menu(text, double precision, double precision)
+to anon, authenticated;
+
+-- signed-in RPCs (each checks auth.uid() / role internally)
+grant execute on function
+  public.actor_transition_allowed(text, public.order_status, public.order_status),
+  public.transition_order(uuid, public.order_status, text, integer), public.assign_rider(uuid, uuid),
+  public.validate_promo(text, uuid, uuid), public.available_dish_types_for_address(uuid),
+  public.upsert_menu_item(jsonb), public.set_item_stock(uuid, boolean), public.reorder_categories(uuid[]),
+  public.set_restaurant_flags(uuid, boolean, boolean), public.add_rider(uuid, jsonb), public.update_rider(uuid, jsonb),
+  public.reset_rider_code(uuid), public.revoke_rider(uuid), public.rider_session_check(text), public.mark_cash_handover(uuid),
+  public.get_order_rider(uuid), public.submit_review(jsonb), public.reply_review(uuid, text), public.apply_referral(text),
+  public.restaurant_report(uuid, timestamptz, timestamptz), public.admin_stats(),
+  public.admin_set_restaurant_status(uuid, public.restaurant_status, text),
+  public.admin_resolve_complaint(uuid, public.complaint_status, text, integer, integer)
+to authenticated;

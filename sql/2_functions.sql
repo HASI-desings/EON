@@ -391,8 +391,10 @@ $$;
 -- Items can't exist untagged: checked at COMMIT so item + tags can be written in one transaction.
 create or replace function public.check_item_tagged() returns trigger
 language plpgsql as $$
-declare iid uuid := case when tg_table_name = 'menu_items' then new.id else old.item_id end;
+declare iid uuid;
 begin
+  -- to_jsonb() avoids plpgsql binding old.item_id against the menu_items row type
+  if tg_table_name = 'menu_items' then iid := new.id; else iid := (to_jsonb(old) ->> 'item_id')::uuid; end if;
   if exists (select 1 from menu_items where id = iid)
      and not exists (select 1 from menu_item_dish_types where item_id = iid) then
     raise exception 'menu_item_untagged: every item needs at least one Food Finder dish type';
