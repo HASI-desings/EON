@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['apps/**', 'packages/**', 'assets/**', 'pnpm-lock.yaml', '.github/workflows/release.yml']
+    paths: ['apps/**', 'config/**', 'scripts/ci-client-env.sh', 'packages/**', 'assets/**', 'pnpm-lock.yaml', '.github/workflows/release.yml']
 concurrency: { group: release, cancel-in-progress: true }
 permissions: { contents: write }
 env:
