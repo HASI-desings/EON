@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "EON Rider",
+    "slug": "eon-rider",
+    "scheme": "eonrider",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "../../assets/brand/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFF8F1",
+    "android": {
+      "package": "pk.eon.rider",
+      "versionCode": 1,
+      "adaptiveIcon": { "foregroundImage": "../../assets/brand/adaptive-foreground.png", "backgroundColor": "#1F1A17" },
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "CAMERA", "POST_NOTIFICATIONS"],
+      "edgeToEdgeEnabled": true
+    },
+    "web": { "favicon": "../../assets/brand/favicon.png", "output": "single", "bundler": "metro" },
+    "plugins": [
+      "expo-router",
+      ["expo-splash-screen", { "image": "../../assets/brand/splash.png", "imageWidth": 200, "backgroundColor": "#FFF8F1" }],
+      ["expo-location", { "locationWhenInUsePermission": "EON shares your location with the customer only while you carry their order." }],
+      ["expo-camera", { "cameraPermission": "Scan the join QR code from your restaurant." }],
+      ["expo-notifications", { "color": "#FF7A1A" }],
+      "expo-font"
+    ]
+  }
+}

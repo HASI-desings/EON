@@ -61,7 +61,7 @@ export const ErrorBox = ({ text }: { text: string }) => (
 
 export function StatusPill({ status, label }: { status: keyof typeof statusStyle; label: string }) {
   const st = statusStyle[status]
-  const glyph = { placed: '•', accepted: '✓', preparing: '♨', ready: '▣', picked_up: '➜', on_the_way: '➜', delivered: '✓', rejected: '✕', cancelled: '⊘' }[status]
+  const glyph = ({ placed: '•', accepted: '✓', preparing: '♨', ready: '▣', picked_up: '➜', on_the_way: '➜', delivered: '✓', rejected: '✕', cancelled: '⊘' } as Record<string, string>)[status]
   return <View style={[s.pill, { backgroundColor: st.bg }]}><Txt size={12} weight="bold" color={st.fg}>{glyph} {label}</Txt></View>
 }
 

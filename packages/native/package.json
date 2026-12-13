@@ -5,5 +5,6 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": { "typecheck": "tsc --noEmit -p .", "lint": "eslint src" },
+  "dependencies": { "@eon/shared": "workspace:*", "@eon/ui": "workspace:*" },
   "peerDependencies": { "react": "*", "react-native": "*" }
 }
