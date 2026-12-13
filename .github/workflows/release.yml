@@ -1,0 +1,161 @@
+name: Release
+# Builds every deliverable and publishes one GitHub Release:
+#   EON-Customer.apk · EON-Rider.apk · EON-Restaurant-mac.dmg · EON-Restaurant-Setup.exe · web zips
+# and deploys the public download page (+ admin panel at /admin) to the gh-pages branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps/**', 'packages/**', 'assets/**', 'pnpm-lock.yaml', '.github/workflows/release.yml']
+concurrency: { group: release, cancel-in-progress: true }
+permissions: { contents: write }
+env:
+  SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+  SUPABASE_URL_SECRET: ${{ secrets.SUPABASE_URL }}
+
+jobs:
+  android:
+    name: Android APK (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env: { HAS_KS: "${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}" }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: customer, out: EON-Customer.apk }
+          - { app: rider, out: EON-Rider.apk }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/ci-client-env.sh
+      - name: Expo prebuild (generate native Android project)
+        working-directory: apps/${{ matrix.app }}
+        run: npx expo prebuild -p android --no-install --clean
+      - name: Gradle assembleRelease
+        working-directory: apps/${{ matrix.app }}/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Dorg.gradle.jvmargs=-Xmx4g
+      # Signing key: secret ANDROID_KEYSTORE_BASE64 if set (recommended, permanent); otherwise a
+      # generated key kept in the Actions cache so updates install over the previous version.
+      - name: Restore cached keystore
+        if: env.HAS_KS != 'true'
+        uses: actions/cache@v4
+        with: { path: ~/.eon-keystore, key: eon-keystore-${{ matrix.app }}-v1 }
+      - name: Sign APK
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'eon-release-key' }}
+        run: |
+          mkdir -p ~/.eon-keystore out
+          KS=~/.eon-keystore/release.jks
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$KS"
+          elif [ ! -f "$KS" ]; then
+            keytool -genkeypair -v -keystore "$KS" -alias eon -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=EON, O=EON, L=Narowal, C=PK"
+          fi
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$KS_PASS" --ks-key-alias eon --key-pass "pass:$KS_PASS" \
+            --out "out/${{ matrix.out }}" apps/${{ matrix.app }}/android/app/build/outputs/apk/release/app-release.apk
+          "$BT/apksigner" verify --print-certs "out/${{ matrix.out }}" | head -3
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: apk-${{ matrix.app }}, path: out/${{ matrix.out }}, if-no-files-found: error }
+
+  desktop:
+    name: Restaurant desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, script: 'dist:mac', glob: '*.dmg', out: EON-Restaurant-mac.dmg }
+          - { os: windows-latest, script: 'dist:win', glob: '*.exe', out: EON-Restaurant-Setup.exe }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/ci-client-env.sh
+      - name: Build installer
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false', GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: pnpm --filter @eon/restaurant ${{ matrix.script }}
+      - name: Collect
+        run: |
+          mkdir -p out
+          f=$(ls apps/restaurant/release/${{ matrix.glob }} | head -1)
+          cp "$f" "out/${{ matrix.out }}"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: desktop-${{ matrix.os }}, path: out/${{ matrix.out }}, if-no-files-found: error }
+
+  web:
+    name: Web builds + download page
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/ci-client-env.sh
+      - run: |
+          pnpm --filter @eon/admin build
+          pnpm --filter @eon/restaurant build:web
+          pnpm --filter @eon/download build
+          mkdir -p out site
+          (cd apps/admin/dist && zip -qr ../../../out/eon-admin-web.zip .)
+          (cd apps/restaurant/dist && zip -qr ../../../out/eon-restaurant-web.zip .)
+          cp -r apps/download/dist/. site/
+          mkdir -p site/admin && cp -r apps/admin/dist/. site/admin/
+          touch site/.nojekyll
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: out/*.zip }
+      - name: Deploy download page to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with: { github_token: '${{ secrets.GITHUB_TOKEN }}', publish_dir: ./site, force_orphan: true, commit_message: 'deploy: download page + admin' }
+
+  release:
+    name: Publish GitHub Release
+    needs: [android, desktop, web]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Create release
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          ls -la dist
+          [ -n "$(ls dist 2>/dev/null)" ] || { echo "::error::no build artifacts"; exit 1; }
+          TAG="v0.1.${{ github.run_number }}"
+          PAGES="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          cat > notes.md <<NOTES
+          ## EON ${TAG}
+
+          | Download | For |
+          |---|---|
+          | **EON-Customer.apk** | Customers — Android 7+ |
+          | **EON-Rider.apk** | Riders — Android 7+ (join with your restaurant's code/QR) |
+          | **EON-Restaurant-mac.dmg** | Restaurants — macOS (Intel + Apple Silicon) |
+          | **EON-Restaurant-Setup.exe** | Restaurants — Windows 10/11 |
+          | eon-admin-web.zip / eon-restaurant-web.zip | Static web builds |
+
+          Customer download page: ${PAGES} · Admin panel: ${PAGES}admin/
+
+          **First open on macOS:** the app isn't notarized yet — right-click → Open → Open.
+          **Windows:** SmartScreen may warn (unsigned) — More info → Run anyway.
+          **Android:** allow "Install unknown apps" for your browser when asked.
+
+          Built from ${{ github.sha }}.
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "$TAG" dist/* --target "${{ github.sha }}" --title "EON ${TAG}" --notes-file notes.md --latest

@@ -3,6 +3,7 @@ node_modules/
 dist/
 dist-*/
 build/
+!apps/restaurant/build/
 out/
 release/
 .expo/
