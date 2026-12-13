@@ -17,13 +17,14 @@ Deno.serve(handle(async (_req, body) => {
   need(String(body.code) === '123456', 400, 'wrong_code')
 
   const sb = admin()
-  const email = `p${phone!.slice(1)}@phone.eon.local`
+  let email = `p${phone!.slice(1)}@phone.eon.local`
   const password = randomPassword()
   const { data: prof } = await sb.from('profiles').select('id, role').eq('phone', phone).maybeSingle()
   if (prof) {
     need(prof.role === 'customer', 403, 'not_a_customer_account')
-    const { error } = await sb.auth.admin.updateUserById(prof.id, { password })
-    if (error) throw new Error(error.message)
+    const { data: u, error } = await sb.auth.admin.updateUserById(prof.id, { password })
+    if (error || !u.user?.email) throw new Error(error?.message ?? 'account_has_no_email')
+    email = u.user.email // sign in with the account's real email, never a re-derived one
   } else {
     const { error } = await sb.auth.admin.createUser({
       email, password, email_confirm: true,

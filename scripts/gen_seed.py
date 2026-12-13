@@ -144,7 +144,7 @@ cust = []
 narowal_areas = [k for k in area_id if k[0]=='Narowal']
 for i,nm in enumerate(CUST):
     uid = U('cust',i); phone = '+92300%07d' % (1000000 + i*1111)
-    auth_user(uid, phone[1:] + '@phone.eon.local', 'x-' + uuid.uuid4().hex, 'customer', nm, phone)
+    auth_user(uid, 'p' + phone[1:] + '@phone.eon.local', 'x-' + uuid.uuid4().hex, 'customer', nm, phone)
     z,a = narowal_areas[i % len(narowal_areas)] if i < 16 else (('Shakargarh','Main Bazaar') if i < 18 else ('Zafarwal','Main Bazaar'))
     lat,lng = zones[z][3][[x[0] for x in zones[z][3]].index(a)][2:4]
     lat += rnd.uniform(-0.002,0.002); lng += rnd.uniform(-0.002,0.002)
