@@ -1,0 +1,32 @@
+{
+  "name": "eon",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "typecheck": "pnpm -r --parallel typecheck",
+    "lint": "pnpm -r --parallel lint",
+    "test": "pnpm --filter @eon/shared test",
+    "test:rls": "pnpm --filter @eon/shared test:rls",
+    "e2e": "playwright test -c tests/e2e/playwright.config.ts",
+    "dev:customer": "pnpm --filter @eon/customer web",
+    "dev:rider": "pnpm --filter @eon/rider web",
+    "dev:restaurant": "pnpm --filter @eon/restaurant dev",
+    "dev:admin": "pnpm --filter @eon/admin dev",
+    "build:web": "pnpm --filter @eon/customer export:web && pnpm --filter @eon/rider export:web && pnpm --filter @eon/restaurant build:web && pnpm --filter @eon/admin build",
+    "sync:functions": "node scripts/sync-functions-shared.mjs",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@playwright/test": "1.66.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.4.0",
+    "sharp": "^0.34.4",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.75.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["electron", "esbuild", "sharp", "electron-winstaller"]
+  }
+}
