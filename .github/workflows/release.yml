@@ -40,7 +40,13 @@ jobs:
         run: npx expo prebuild -p android --no-install --clean
       - name: Gradle assembleRelease
         working-directory: apps/${{ matrix.app }}/android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Dorg.gradle.jvmargs=-Xmx4g
+        # retried: plugin-portal / Maven downloads occasionally fail on hosted runners
+        run: |
+          for i in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Dorg.gradle.jvmargs=-Xmx4g && exit 0
+            echo "::warning::Gradle attempt $i failed, retrying in 30s"; sleep 30
+          done
+          exit 1
       # Signing key: secret ANDROID_KEYSTORE_BASE64 if set (recommended, permanent); otherwise a
       # generated key kept in the Actions cache so updates install over the previous version.
       - name: Restore cached keystore
