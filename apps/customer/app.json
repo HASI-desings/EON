@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "EON",
+    "slug": "eon-customer",
+    "scheme": "eon",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "../../assets/brand/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFF8F1",
+    "android": {
+      "package": "pk.eon.customer",
+      "versionCode": 1,
+      "adaptiveIcon": { "foregroundImage": "../../assets/brand/adaptive-foreground.png", "backgroundColor": "#FFF8F1" },
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"],
+      "edgeToEdgeEnabled": true
+    },
+    "web": { "favicon": "../../assets/brand/favicon.png", "output": "single", "bundler": "metro" },
+    "plugins": [
+      "expo-router",
+      ["expo-splash-screen", { "image": "../../assets/brand/splash.png", "imageWidth": 200, "backgroundColor": "#FFF8F1" }],
+      ["expo-location", { "locationWhenInUsePermission": "EON uses your location to show restaurants that deliver to you." }],
+      ["expo-notifications", { "color": "#FF7A1A" }],
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": false } }],
+      "expo-font"
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}
