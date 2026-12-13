@@ -1,3 +1,4 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-export default defineConfig({ base: './', envDir: '../..', plugins: [react()], resolve: { dedupe: ['react', 'react-dom'] }, server: { port: 5175 }, build: { chunkSizeWarningLimit: 2000 } })
+import { noCrossorigin } from '../../packages/ui/src/vite-no-crossorigin'
+export default defineConfig({ base: './', envDir: '../..', plugins: [react(), noCrossorigin()], resolve: { dedupe: ['react', 'react-dom'] }, server: { port: 5175 }, build: { chunkSizeWarningLimit: 2000 } })

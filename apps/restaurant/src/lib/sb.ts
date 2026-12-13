@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string
-export const sb = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'eon-restaurant' } })
+/** False when the build was made without Supabase config (then we show a setup screen instead of crashing). */
+export const configured = Boolean(url && key)
+export const sb = createClient(url || 'https://not-configured.supabase.co', key || 'not-configured', { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'eon-restaurant' } })
 
 /** Calls an edge function; throws Error(code) with the server's error code (e.g. "invalid_transition: …"). */
 export async function fn<T = any>(name: string, body: unknown): Promise<T> {

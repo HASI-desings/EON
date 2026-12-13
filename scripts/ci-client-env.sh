@@ -9,6 +9,10 @@ if [ -f config/public.env ]; then
   URL="${SUPABASE_URL_SECRET:-${EXPO_PUBLIC_SUPABASE_URL:-$URL}}"
   KEY="${SUPABASE_ANON_KEY:-${EXPO_PUBLIC_SUPABASE_ANON_KEY:-}}"
 fi
+if [ -z "$KEY" ] && [ "${1:-}" = "--require" ]; then
+  echo "::error title=Supabase key missing::Release builds need the Supabase publishable key. Add repo secret SUPABASE_ANON_KEY (Settings → Secrets and variables → Actions) or commit config/public.env, then re-run."
+  exit 1
+fi
 if [ -z "$KEY" ]; then
   echo "::warning title=Supabase key missing::Add repo secret SUPABASE_ANON_KEY (the publishable key) so the apps can reach the backend."
 fi

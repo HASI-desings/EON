@@ -1,10 +1,24 @@
 // EON Restaurant — Electron main process.
 // Window + tray badge, native notifications, silent 80 mm receipt printing and auto-update.
-const { app, BrowserWindow, ipcMain, Notification, Tray, Menu, nativeImage, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, Notification, Tray, Menu, nativeImage, shell, protocol, net } = require('electron')
+const { pathToFileURL } = require('node:url')
 const path = require('node:path')
 const fs = require('node:fs')
 
 let win, tray
+
+// Serve the built UI from app://eon/ instead of file://. Chromium refuses ES-module scripts from
+// file:// (CORS) which left the window blank; a standard+secure custom scheme behaves like https.
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }])
+const DIST = path.join(__dirname, '../dist')
+function registerAppProtocol() {
+  protocol.handle('app', (req) => {
+    const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '') || 'index.html'
+    const file = path.normalize(path.join(DIST, rel))
+    if (!file.startsWith(DIST)) return new Response('Forbidden', { status: 403 }) // no path traversal
+    return net.fetch(pathToFileURL(fs.existsSync(file) ? file : path.join(DIST, 'index.html')).toString())
+  })
+}
 const isDev = !app.isPackaged && process.env.EON_DEV_URL
 
 function createWindow() {
@@ -15,10 +29,10 @@ function createWindow() {
   })
   win.once('ready-to-show', () => win.show())
   if (isDev) win.loadURL(process.env.EON_DEV_URL)
-  else win.loadFile(path.join(__dirname, '../dist/index.html'))
+  else win.loadURL('app://eon/index.html')
   // External links open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' } })
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://') && !(isDev && url.startsWith(process.env.EON_DEV_URL))) e.preventDefault() })
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://eon/') && !(isDev && url.startsWith(process.env.EON_DEV_URL))) e.preventDefault() })
 }
 
 function createTray() {
@@ -79,7 +93,7 @@ function setupUpdater() {
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (win) { win.show(); win.focus() } })
-  app.whenReady().then(() => { createWindow(); createTray(); setupUpdater() })
+  app.whenReady().then(() => { if (!isDev) registerAppProtocol(); createWindow(); createTray(); setupUpdater() })
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); else win.show() })
 }

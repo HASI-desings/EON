@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - run: pnpm install --frozen-lockfile
-      - run: scripts/ci-client-env.sh
+      - run: scripts/ci-client-env.sh --require
       - name: Expo prebuild (generate native Android project)
         working-directory: apps/${{ matrix.app }}
         run: npx expo prebuild -p android --no-install --clean
@@ -89,7 +89,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: scripts/ci-client-env.sh
+      - run: scripts/ci-client-env.sh --require
       - name: Build installer
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -116,7 +116,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: scripts/ci-client-env.sh
+      - run: scripts/ci-client-env.sh --require
       - run: |
           pnpm --filter @eon/admin build
           pnpm --filter @eon/restaurant build:web
@@ -139,8 +139,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [android, desktop, web]
-    if: ${{ !cancelled() }}
+    needs: [android, desktop, web]   # only runs when EVERY build succeeded
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -174,4 +173,6 @@ jobs:
           Built from ${{ github.sha }}.
           NOTES
           sed -i 's/^          //' notes.md
+          # keep only the newest, fully-working release: remove every older release + its tag
+          for t in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do gh release delete "$t" --yes --cleanup-tag; done
           gh release create "$TAG" dist/* --target "${{ github.sha }}" --title "EON ${TAG}" --notes-file notes.md --latest
