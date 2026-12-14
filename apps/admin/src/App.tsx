@@ -1,5 +1,5 @@
 import { Aurora, OrbitMark, ShinyText, SplitText } from '@eon/ui/web'
-import { BadgePercent, ChefHat, CircleAlert, FileClock, Gauge, Image, Map, MessageSquareWarning, Settings2, Store, Tags, LogOut } from 'lucide-react'
+import { BadgePercent, Download, ChefHat, CircleAlert, FileClock, Gauge, Image, Map, MessageSquareWarning, Settings2, Store, Tags, LogOut } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { errorText, rpc, sb, useSession } from './lib/sb'
 import { Dashboard } from './pages/Dashboard'
@@ -7,6 +7,7 @@ import { Restaurants } from './pages/Restaurants'
 import { Complaints } from './pages/Complaints'
 import { Zones } from './pages/Zones'
 import { Crud } from './pages/Crud'
+import { Apps } from './pages/Apps'
 
 const PAGES = [
   { id: 'dash', label: 'Dashboard', icon: Gauge, el: () => <Dashboard /> },
@@ -28,6 +29,7 @@ const PAGES = [
     { k: 'platform_fee', t: 'number' }, { k: 'delivery_base_fee', t: 'number' }, { k: 'delivery_included_km', t: 'number' }, { k: 'delivery_per_km', t: 'number' },
     { k: 'delivery_max_fee', t: 'number' }, { k: 'commission_own_delivery_pct', t: 'number' }, { k: 'commission_marketplace_pct', t: 'number' },
     { k: 'featured_slot_fee_monthly', t: 'number' }, { k: 'global_min_order', t: 'number' }]} /> },
+  { id: 'apps', label: 'Download app', icon: Download, el: () => <Apps /> },
   { id: 'audit', label: 'Audit log', icon: FileClock, el: () => <Crud table="audit_log" title="Audit log" order="created_at" readonly fields={[{ k: 'created_at', t: 'datetime' }, { k: 'action', t: 'text' }, { k: 'entity', t: 'text' }, { k: 'entity_id', t: 'text' }, { k: 'details', t: 'json' }]} /> },
 ] as const
 

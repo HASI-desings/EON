@@ -1,4 +1,7 @@
 import * as maplibregl from 'maplibre-gl'
+// MapLibre 6 runs its renderer in a module worker; let Vite bundle it and tell MapLibre where it is.
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+maplibregl.setWorkerUrl(workerUrl)
 import { CircleAlert, Plus } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Head } from '../App'
