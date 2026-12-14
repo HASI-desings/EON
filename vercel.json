@@ -4,6 +4,27 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "bash scripts/ci-client-env.sh --require && pnpm --filter @eon/admin build && pnpm --filter @eon/download exec vite build --base=/download/ && rm -rf apps/admin/dist/download && cp -r apps/download/dist apps/admin/dist/download",
   "outputDirectory": "apps/admin/dist",
-  "redirects": [{ "source": "/download", "destination": "/download/", "permanent": false }],
-  "git": { "deploymentEnabled": { "gh-pages": false } }
+  "redirects": [
+    {
+      "source": "/download",
+      "destination": "/download/",
+      "permanent": false
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "gh-pages": false
+    }
+  },
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    }
+  ]
 }
