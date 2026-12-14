@@ -37,5 +37,7 @@ export function makeClient(storageKey: string) {
     }, [])
     return session
   }
-  return { sb, fn, rpc, useSession }
+  /** The signed-in user from the local session — no network round-trip (unlike auth.getUser()). */
+  async function getMe() { const { data } = await sb.auth.getSession(); return { data: { user: data.session?.user ?? null } } }
+  return { sb, fn, rpc, useSession, getMe }
 }

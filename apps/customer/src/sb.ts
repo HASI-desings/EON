@@ -1,5 +1,5 @@
 import { makeClient } from '@eon/native'
-export const { sb, fn, rpc, useSession } = makeClient('eon-customer')
+export const { sb, fn, rpc, useSession, getMe } = makeClient('eon-customer')
 
 /** Maps server error codes to friendly text. */
 export function errText(e: unknown): string {

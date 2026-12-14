@@ -1,7 +1,7 @@
-import { Btn, Card, Chip, Empty, FadeIn, Loading, Orbit, PressableScale, SplitText, Txt, colors, useI18n } from '@eon/native'
+import { BackButton, Btn, Card, Chip, Empty, FadeIn, Loading, Orbit, PressableScale, SplitText, Txt, colors, useI18n } from '@eon/native'
 import { availableDishTypes, findRestaurants, formatRs, suggestClosest, type AvailableDishType, type DishGroupId, type DishType, type FinderItem, type FinderRestaurant } from '@eon/shared'
 import { useRouter } from 'expo-router'
-import { ArrowLeft, Cake, Flame, Sandwich } from 'lucide-react-native'
+import { Cake, Flame, Sandwich } from 'lucide-react-native'
 import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -41,8 +41,8 @@ export default function Finder() {
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
-        <PressableScale onPress={() => router.back()} accessibilityLabel={t('back')} style={{ padding: 10 }}><ArrowLeft color={colors.ink} /></PressableScale>
+      <View style={{ gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 }}>
+        <BackButton />
         <Orbit size={34} /><SplitText text="Food Finder" size={22} />
       </View>
       {loading ? <Loading /> : (

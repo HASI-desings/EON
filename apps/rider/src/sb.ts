@@ -2,7 +2,7 @@ import { makeClient } from '@eon/native'
 import * as Application from 'expo-application'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Platform } from 'react-native'
-export const { sb, fn, rpc, useSession } = makeClient('eon-rider')
+export const { sb, fn, rpc, useSession, getMe } = makeClient('eon-rider')
 
 /** Stable per-install device id: Android ID on Android, a random persisted id elsewhere. */
 export async function deviceId(): Promise<string> {

@@ -1,7 +1,7 @@
 import { formatRs, kanbanColumn, KANBAN_COLUMNS, orderCode, timeAgo, type KanbanColumn } from '@eon/shared'
 import { AnimatedItem, CountUp, useTick } from '@eon/ui/web'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell, BellOff, Bike, CalendarClock, CircleAlert, MessageCircle, Printer, Send, X } from 'lucide-react'
+import { Bell, BellOff, Bike, CalendarClock, CircleAlert, Printer, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
 import { StatusChip } from '../components/StatusChip'
@@ -212,37 +212,8 @@ function OrderDrawer({ o, riders, onClose, onChanged }: { o: Order; riders: any[
         {o.rider_id && ['picked_up', 'on_the_way'].includes(o.status) && <p className="row" style={{ marginTop: 14 }}><Bike size={16} aria-hidden /> {o.riders?.full_name} is delivering this order.</p>}
         {o.status === 'rejected' && <p className="muted">Rejected: {o.reject_reason}</p>}
         {o.status === 'cancelled' && <p className="muted">Cancelled: {o.cancel_reason}</p>}
-        <Chat orderId={o.id} />
       </motion.aside>
     </>
   )
 }
 const Line = ({ k, v }: { k: string; v: number }) => <div className="row between muted" style={{ fontSize: 14 }}><span>{k}</span><span className="tabular">{v < 0 ? `−${formatRs(-v)}` : formatRs(v)}</span></div>
-
-function Chat({ orderId }: { orderId: string }) {
-  const [msgs, setMsgs] = useState<any[]>([]), [text, setText] = useState('')
-  useEffect(() => {
-    const load = () => sb.from('order_messages').select('*').eq('order_id', orderId).eq('thread', 'restaurant').order('created_at').then(({ data }) => setMsgs(data ?? []))
-    load()
-    const ch = sb.channel(`chat-${orderId}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_messages', filter: `order_id=eq.${orderId}` }, load).subscribe()
-    return () => { sb.removeChannel(ch) }
-  }, [orderId])
-  async function send(e: React.FormEvent) {
-    e.preventDefault(); const body = text.trim(); if (!body) return
-    setText('')
-    await sb.from('order_messages').insert({ order_id: orderId, thread: 'restaurant', sender_role: 'restaurant', body })
-  }
-  return (
-    <div className="card" style={{ padding: 14, marginTop: 14 }}>
-      <div className="row label"><MessageCircle size={14} aria-hidden /> Chat with customer</div>
-      <div style={{ maxHeight: 200, overflow: 'auto', display: 'grid', gap: 6 }}>
-        {msgs.map((m) => <div key={m.id} style={{ justifySelf: m.sender_role === 'restaurant' ? 'end' : 'start', background: m.sender_role === 'restaurant' ? 'var(--saffron-tint)' : '#F3EEE9', padding: '6px 10px', borderRadius: 12, maxWidth: '80%' }}>{m.body}</div>)}
-        {!msgs.length && <div className="muted" style={{ fontSize: 13 }}>No messages yet.</div>}
-      </div>
-      <form className="row" style={{ marginTop: 8 }} onSubmit={send}>
-        <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Message the customer…" maxLength={1000} />
-        <button className="btn btn-primary" aria-label="Send"><Send size={16} /></button>
-      </form>
-    </div>
-  )
-}

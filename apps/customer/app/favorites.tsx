@@ -1,6 +1,5 @@
-import { Empty, FadeIn, Loading, PressableScale, SplitText, colors, useI18n } from '@eon/native'
+import { BackButton, Empty, FadeIn, Loading, PressableScale, SplitText, colors, useI18n } from '@eon/native'
 import { useRouter } from 'expo-router'
-import { ArrowLeft } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -18,8 +17,8 @@ export default function Favorites() {
   }, [place])
   return (
     <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
-        <PressableScale onPress={() => router.back()} accessibilityLabel={t('back')} style={{ padding: 10 }}><ArrowLeft color={colors.ink} /></PressableScale>
+      <View style={{ gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 }}>
+        <BackButton />
         <SplitText text={t('favorites')} size={22} />
       </View>
       {list === null ? <Loading /> : <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>

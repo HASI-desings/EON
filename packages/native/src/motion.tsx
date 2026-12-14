@@ -21,7 +21,18 @@ function Letter({ ch, i, size, weight, color }: { ch: string; i: number; size: n
 export function SplitText({ text, size = 28, weight = 'black', color = colors.ink, style }: { text: string; size?: number; weight?: 'bold' | 'black'; color?: string; style?: StyleProp<ViewStyle> }) {
   const reduce = useReducedMotion()
   if (reduce || /[؀-ۿ]/.test(text)) return <Animated.View entering={reduce ? undefined : FadeInDown.duration(260)} style={style}><Txt size={size} weight={weight} color={color}>{text}</Txt></Animated.View>
-  return <View accessible accessibilityLabel={text} style={[{ flexDirection: 'row', flexWrap: 'wrap' }, style]}>{[...text].map((ch, i) => <Letter key={i} ch={ch} i={i} size={size} weight={weight} color={color} />)}</View>
+  // Wrap by whole words: each word is one unbreakable row, so "number" never splits into "nu / mber".
+  let n = 0
+  const words = text.split(' ')
+  return (
+    <View accessible accessibilityLabel={text} style={[{ flexDirection: 'row', flexWrap: 'wrap' }, style]}>
+      {words.map((w, wi) => (
+        <View key={wi} style={{ flexDirection: 'row', flexShrink: 0 }}>
+          {[...w, ...(wi < words.length - 1 ? [' '] : [])].map((ch) => { const i = n++; return <Letter key={i} ch={ch} i={i} size={size} weight={weight} color={color} /> })}
+        </View>
+      ))}
+    </View>
+  )
 }
 
 /** A light sweep travelling across a pill/badge. */

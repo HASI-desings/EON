@@ -20,7 +20,7 @@ const PAGES = [
     { k: 'code', t: 'text', upper: true }, { k: 'kind', t: 'select', opts: ['flat', 'percent'] }, { k: 'value', t: 'number' }, { k: 'max_discount', t: 'number', nullable: true },
     { k: 'min_order', t: 'number' }, { k: 'usage_limit', t: 'number', nullable: true }, { k: 'per_user_limit', t: 'number' }, { k: 'ends_at', t: 'datetime', nullable: true }, { k: 'active', t: 'bool' }]} /> },
   { id: 'ban', label: 'Banners', icon: Image, el: () => <Crud table="banners" title="Home banners" order="sort" fields={[
-    { k: 'title', t: 'text' }, { k: 'title_ur', t: 'text', nullable: true }, { k: 'subtitle', t: 'text' }, { k: 'image_url', t: 'image', nullable: true }, { k: 'bg_color', t: 'text' },
+    { k: 'title', t: 'text' }, { k: 'title_ur', t: 'text', nullable: true }, { k: 'subtitle', t: 'text' }, { k: 'image_url', t: 'image', nullable: true }, { k: 'bg_color', t: 'color' },
     { k: 'deeplink', t: 'text', nullable: true }, { k: 'ends_at', t: 'datetime', nullable: true }, { k: 'sort', t: 'number' }, { k: 'active', t: 'bool' }]} /> },
   { id: 'feat', label: 'Featured slots', icon: ChefHat, el: () => <Crud table="featured_slots" title="Featured slots" order="starts_at" fields={[
     { k: 'restaurant_id', t: 'restaurant' }, { k: 'starts_at', t: 'datetime' }, { k: 'ends_at', t: 'datetime' }]} /> },

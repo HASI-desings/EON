@@ -1,6 +1,7 @@
 import { Aurora, Magnet, OrbitMark, ShinyText, SplitText } from '@eon/ui/web'
 import { CircleAlert } from 'lucide-react'
 import { useState } from 'react'
+import { phoneOk } from '../lib/validate'
 import { errorText, fn, sb } from '../lib/sb'
 
 export function Login() {
@@ -16,6 +17,7 @@ export function Login() {
         const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password })
         if (error) throw error
       } else {
+        if (!phoneOk(f.phone)) throw new Error('Enter your restaurant’s phone number, like 0300 1234567 — not a name.')
         const r = await fn('restaurant-admin', { action: 'signup', ...f, email: f.email.trim() })
         await sb.auth.setSession(r.session)
       }

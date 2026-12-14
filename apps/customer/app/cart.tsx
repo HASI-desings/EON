@@ -1,11 +1,11 @@
-import { Btn, Card, Chip, ErrorBox, FadeIn, Input, PressableScale, SplitText, Txt, colors, useI18n, Empty } from '@eon/native'
+import { BackButton, Btn, Card, Chip, ErrorBox, FadeIn, Input, PressableScale, SplitText, Txt, colors, useI18n, Empty } from '@eon/native'
 import { formatRs, priceOrder, type FeeSettings, type Promo } from '@eon/shared'
 import { useRouter } from 'expo-router'
-import { ArrowLeft, Banknote, MapPin, Minus, Plus } from 'lucide-react-native'
+import { Banknote, MapPin, Minus, Plus } from 'lucide-react-native'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollView, Switch, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { errText, fn, rpc, sb } from '../src/sb'
+import { errText, fn, rpc, sb, getMe } from '../src/sb'
 import { lineTotal, useStore } from '../src/store'
 
 const SLOTS = [0, 60, 120, 180] // minutes from now; 0 = deliver now
@@ -20,7 +20,7 @@ export default function CartScreen() {
 
   useEffect(() => {
     sb.from('fee_settings').select('*').eq('id', 1).single().then(({ data }) => data && setFees({ ...(data as any), delivery_included_km: Number((data as any).delivery_included_km) }))
-    sb.auth.getUser().then(({ data }) => data.user && sb.from('profiles').select('credit_balance').eq('id', data.user.id).single().then(({ data: p }) => setCredit(p?.credit_balance ?? 0)))
+    getMe().then(({ data }) => data.user && sb.from('profiles').select('credit_balance').eq('id', data.user.id).single().then(({ data: p }) => setCredit(p?.credit_balance ?? 0)))
   }, [])
   useEffect(() => {
     if (!cart || !place) return
@@ -50,7 +50,7 @@ export default function CartScreen() {
         promo_code: promo?.code, use_credit: useCredit, note_restaurant: noteR, note_rider: noteD,
         scheduled_for: slot ? new Date(Date.now() + slot * 60_000).toISOString() : undefined,
       })
-      clear(); router.replace(`/order/${r.order.id}`)
+      clear(); router.replace({ pathname: '/order/[id]', params: { id: r.order.id, placed: '1' } })
     } catch (e) {
       const m = e instanceof Error ? e.message : ''
       setErr(m.startsWith('below_minimum_order') ? t('belowMinimum', { amount: formatRs(Number(m.split(':')[1]) - (price?.subtotal ?? 0)) }) : errText(e))
@@ -60,8 +60,8 @@ export default function CartScreen() {
   if (!cart) return <SafeAreaView style={{ flex: 1 }}><Empty title={t('cart')} body="—"><Btn label={t('back')} onPress={() => router.back()} /></Empty></SafeAreaView>
   return (
     <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
-        <PressableScale onPress={() => router.back()} accessibilityLabel={t('back')} style={{ padding: 10 }}><ArrowLeft color={colors.ink} /></PressableScale>
+      <View style={{ gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 }}>
+        <BackButton />
         <View><SplitText text={t('checkout')} size={22} /><Txt size={13} color={colors.inkSoft}>{cart.restaurant_name}</Txt></View>
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0, gap: 14, paddingBottom: 140 }} keyboardShouldPersistTaps="handled">

@@ -5,7 +5,7 @@ import { CircleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useRestaurant } from '../App'
 import { errorText, sb } from '../lib/sb'
-import { checkRestaurant } from '../lib/validate'
+import { checkRestaurant, phoneOk } from '../lib/validate'
 import { LocationPicker, geocodeArea } from '../components/LocationPicker'
 
 /** First-run wizard: where you are, when you're open, how you deliver. */
@@ -13,7 +13,7 @@ export function Setup() {
   const { r, reload } = useRestaurant()
   const [step, setStep] = useState(0)
   const [areas, setAreas] = useState<any[]>([])
-  const [f, setF] = useState({ area_id: '', address_line: '', lat: 32.1014, lng: 74.873, open: '12:00', close: '23:30', allDay: false, prep_time_min: 20, delivery_radius_m: 5000, min_order: 300, cuisines: '' })
+  const [f, setF] = useState({ phone: phoneOk(r.phone) ? r.phone ?? '' : '', area_id: '', address_line: '', lat: 32.1014, lng: 74.873, open: '12:00', close: '23:30', allDay: false, prep_time_min: 20, delivery_radius_m: 5000, min_order: 300, cuisines: '' })
   const [err, setErr] = useState(''), [finding, setFinding] = useState(false)
   useEffect(() => { sb.rpc('areas_with_coords').then(({ data }) => setAreas(data ?? [])) }, [])
 
@@ -30,7 +30,7 @@ export function Setup() {
   }
 
   const stepError = (i: number) =>
-    i === 0 ? (!f.area_id ? 'Choose your area from the list.' : f.address_line.trim().length < 4 ? 'Write your street address and a landmark, so riders can find you.' : checkRestaurant({ lat: f.lat, lng: f.lng }))
+    i === 0 ? (!phoneOk(f.phone) ? 'Enter your restaurant’s phone number, like 0300 1234567 — riders and customers call this number.' : !f.area_id ? 'Choose your area from the list.' : f.address_line.trim().length < 4 ? 'Write your street address and a landmark, so riders can find you.' : checkRestaurant({ lat: f.lat, lng: f.lng }))
       : i === 1 ? (!f.allDay && (!f.open || !f.close) ? 'Choose your opening and closing time.' : null)
         : checkRestaurant({ prep_time_min: f.prep_time_min, delivery_radius_m: f.delivery_radius_m, min_order: f.min_order })
   function next() {
@@ -43,7 +43,7 @@ export function Setup() {
     for (const i of [0, 1, 2]) { const e = stepError(i); if (e) { setStep(i); setErr(e); return } }
     const hours = f.allDay ? ALL_DAY : Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [[f.open, f.close]]]))
     const { error } = await sb.from('restaurants').update({
-      area_id: f.area_id || null, address_line: f.address_line, location: `SRID=4326;POINT(${f.lng} ${f.lat})`, hours,
+      phone: f.phone.trim(), area_id: f.area_id || null, address_line: f.address_line, location: `SRID=4326;POINT(${f.lng} ${f.lat})`, hours,
       prep_time_min: f.prep_time_min, delivery_radius_m: f.delivery_radius_m, min_order: f.min_order,
       cuisines: f.cuisines.split(',').map((s) => s.trim()).filter(Boolean), setup_complete: true, updated_at: new Date().toISOString(),
     }).eq('id', r.id)
@@ -51,7 +51,9 @@ export function Setup() {
   }
   const steps = [
     <div key="where"><h2>Where is {r.name}?</h2>
-      <label className="label" htmlFor="ar">Area {finding && <span className="muted" style={{ fontWeight: 500 }}>· finding exact spot…</span>}</label>
+      <label className="label" htmlFor="pn">Restaurant phone (riders &amp; customers call this)</label>
+      <input id="pn" className="input" inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="0300 1234567" />
+      <label className="label" htmlFor="ar" style={{ marginTop: 12 }}>Area {finding && <span className="muted" style={{ fontWeight: 500 }}>· finding exact spot…</span>}</label>
       <select id="ar" className="input" value={f.area_id} onChange={(e) => pickArea(e.target.value)}><option value="">Choose…</option>{areas.map((a) => <option key={a.id} value={a.id}>{a.zone_name} · {a.name}</option>)}</select>
       <label className="label" htmlFor="ad" style={{ marginTop: 12 }}>Street address & landmark</label><input id="ad" className="input" value={f.address_line} onChange={(e) => setF({ ...f, address_line: e.target.value })} placeholder="Railway Road, near Jamia Masjid" />
       <div style={{ marginTop: 12 }}><LocationPicker lat={f.lat} lng={f.lng} height={230} onChange={(p) => setF((x) => ({ ...x, ...p }))} /></div>

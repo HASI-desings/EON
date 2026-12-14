@@ -118,3 +118,36 @@ table.t tr { transition: background .25s; } table.t tbody tr:hover { background:
 .map-box { border-radius: var(--r-lg); overflow: hidden; border: 1px solid rgba(0,0,0,.08); box-shadow: var(--hair); }
 .map-locate { position: absolute; left: 10px; top: 10px; z-index: 2; }
 .map-pin { width: 26px; height: 34px; background: var(--saffron); border: 3px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 6px 14px rgba(0,0,0,.25); cursor: grab; }
+
+/* Orders board: always fits the window — no cut-off column on the right. */
+.kanban { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.kanban .col { min-width: 0; padding: 8px; }
+.kanban .col > * { min-width: 0; }
+@media (max-width: 1360px) { .kanban { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 960px) { .kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Order details: a floating glass panel with even margins, scrolls inside. */
+.drawer { top: 12px; right: 12px; bottom: 12px; width: min(480px, calc(100vw - 24px)); border-radius: var(--r-xl);
+  border: 1px solid var(--glass-edge); padding: 22px 22px 28px; overscroll-behavior: contain; }
+.drawer .row { flex-wrap: wrap; }
+.drawer .btn { min-width: 0; }
+
+/* Picture upload slots */
+.pic-drop { position: relative; display: grid; place-items: center; width: 100%; border-radius: var(--r-lg); cursor: pointer;
+  border: 1.5px dashed rgba(0,0,0,.16); background: rgba(255,255,255,.55) center / cover no-repeat; overflow: hidden;
+  transition: transform .35s cubic-bezier(.32,.72,0,1), border-color .2s; }
+.pic-drop:hover { border-color: var(--saffron); transform: translateY(-1px); }
+.pic-drop:active { transform: scale(.985); }
+.pic-change { position: absolute; right: 10px; bottom: 10px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  background: rgba(255,255,255,.82); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid rgba(0,0,0,.08); }
+
+/* Colour palette circles (admin banner background) */
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); padding: 0; cursor: pointer; position: relative;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); transition: transform .3s cubic-bezier(.32,.72,0,1), box-shadow .2s; display: inline-block; }
+.swatch:hover { transform: scale(1.1); }
+.swatch:active { transform: scale(.94); }
+.swatch.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--saffron); }
+.swatch.custom { background: conic-gradient(#ff5e5e, #ffd25e, #5eff8b, #5ec8ff, #b45eff, #ff5e5e); overflow: hidden; }
+.swatch.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
+.kanban .col { min-height: 180px; }
+.pic-drop { max-height: 200px; }

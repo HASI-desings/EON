@@ -1,8 +1,9 @@
 import { Aurora, OrbitMark, SplitText } from '@eon/ui/web'
-import { BarChart3, ClipboardList, LifeBuoy, LogOut, Settings as Cog, Star, UtensilsCrossed, Users, WifiOff } from 'lucide-react'
+import { BarChart3, CircleAlert, ClipboardList, LifeBuoy, LogOut, Settings as Cog, Star, UtensilsCrossed, Users, WifiOff } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { sb, useLive, useSession } from './lib/sb'
 import { openSupport } from './lib/support'
+import { phoneOk } from './lib/validate'
 import { Login } from './pages/Login'
 import { Orders } from './pages/Orders'
 import { Riders } from './pages/Riders'
@@ -97,6 +98,9 @@ function Authed({ userId }: { userId: string }) {
         </aside>
         <main className="main">
           {!online && <div className="offline" role="status"><WifiOff size={16} aria-hidden /> Offline — showing the last known orders. We will re-sync automatically.</div>}
+          {!phoneOk(state.r.phone) && page !== 'settings' && <div className="offline" role="alert" style={{ background: 'var(--coral-tint)', color: '#8E1B1F' }}>
+            <CircleAlert size={16} aria-hidden /> Your phone number is missing or wrong, so riders and customers can’t call you.
+            <button className="btn btn-sm btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => setPage('settings')}>Fix in Settings</button></div>}
           <Page onNewCount={setNewCount} />
         </main>
       </div>

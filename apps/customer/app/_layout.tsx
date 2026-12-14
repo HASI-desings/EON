@@ -2,6 +2,7 @@ import { NotoNastaliqUrdu_400Regular, NotoNastaliqUrdu_700Bold } from '@expo-goo
 import { PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, useFonts } from '@expo-google-fonts/plus-jakarta-sans'
 import { I18nProvider, NotConfigured, Orbit, colors, configured, useI18n } from '@eon/native'
 import { Stack, useRouter, useSegments } from 'expo-router'
+import * as Font from 'expo-font'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
@@ -30,7 +31,9 @@ function Gate() {
 }
 
 export default function Root() {
-  const [loaded] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, NotoNastaliqUrdu_400Regular, NotoNastaliqUrdu_700Bold })
+  // Only the Latin fonts block the first frame; the large Urdu fonts load in the background.
+  const [loaded] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold })
+  useEffect(() => { Font.loadAsync({ NotoNastaliqUrdu_400Regular, NotoNastaliqUrdu_700Bold }).catch(() => {}) }, [])
   if (!loaded) return null
   if (!configured) return <I18nProvider><NotConfigured /></I18nProvider>
   return (

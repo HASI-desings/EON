@@ -1,7 +1,6 @@
-import { Card, Empty, FadeIn, PressableScale, SplitText, Txt, colors, useI18n } from '@eon/native'
+import { BackButton, Card, Empty, FadeIn, PressableScale, SplitText, Txt, colors, useI18n } from '@eon/native'
 import { timeAgo } from '@eon/shared'
 import { useRouter } from 'expo-router'
-import { ArrowLeft } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { FlatList, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -18,8 +17,8 @@ export default function Inbox() {
   }, [])
   return (
     <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
-        <PressableScale onPress={() => router.back()} accessibilityLabel={t('back')} style={{ padding: 10 }}><ArrowLeft color={colors.ink} /></PressableScale>
+      <View style={{ gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 }}>
+        <BackButton />
         <SplitText text={t('inbox')} size={22} />
       </View>
       <FlatList data={list} keyExtractor={(n) => n.id} contentContainerStyle={{ padding: 20, paddingTop: 0, gap: 10 }} ListEmptyComponent={<Empty title={t('emptyInbox')} />}

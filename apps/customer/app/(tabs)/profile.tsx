@@ -6,13 +6,13 @@ import { Bell, ChevronRight, CircleHelp, Gift, Heart, LogOut, MapPin } from 'luc
 import { useCallback, useState } from 'react'
 import { Alert, ScrollView, Share, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { errText, rpc, sb } from '../../src/sb'
+import { errText, rpc, sb, getMe } from '../../src/sb'
 
 export default function Profile() {
   const { t, locale, setLocale } = useI18n(), router = useRouter()
   const [p, setP] = useState<any>(null), [name, setName] = useState(''), [ref, setRef] = useState(''), [faq, setFaq] = useState(false)
   useFocusEffect(useCallback(() => {
-    sb.auth.getUser().then(({ data }) => data.user && sb.from('profiles').select('*').eq('id', data.user.id).single().then(({ data: x }) => { setP(x); setName(x?.full_name ?? '') }))
+    getMe().then(({ data }) => data.user && sb.from('profiles').select('*').eq('id', data.user.id).single().then(({ data: x }) => { setP(x); setName(x?.full_name ?? '') }))
   }, []))
   const Row = ({ icon: Icon, label, onPress }: any) => (
     <PressableScale onPress={onPress} accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 }}>

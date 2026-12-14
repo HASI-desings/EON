@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { Head } from '../App'
 import { errorText, sb, uploadImage, useLive } from '../lib/sb'
 
-type Field = { k: string; t: 'text' | 'number' | 'bool' | 'select' | 'datetime' | 'json' | 'restaurant' | 'image'; opts?: readonly string[]; nullable?: boolean; upper?: boolean }
+/** EON's warm tints first (they keep dark text readable), then a few bold brand colours. */
+const PALETTE = ['#FFE7D6', '#FFF1C9', '#DDF5E4', '#DCEBFF', '#FFE0DC', '#EDE4FF', '#FFF8F0', '#FF7A1A', '#16A34A', '#1F1A17']
+type Field = { k: string; t: 'text' | 'number' | 'bool' | 'select' | 'datetime' | 'json' | 'restaurant' | 'image' | 'color'; opts?: readonly string[]; nullable?: boolean; upper?: boolean }
 
 /** One screen for every admin-managed config table. Writes are RLS-checked (is_admin) and audit-logged by triggers. */
 export function Crud({ table, title, fields, order, readonly, single, note }: { table: string; title: string; fields: readonly Field[]; order: string; readonly?: boolean; single?: boolean; note?: string }) {
@@ -33,6 +35,7 @@ export function Crud({ table, title, fields, order, readonly, single, note }: { 
     if (f.t === 'datetime') return x ? new Date(x).toLocaleString('en-PK', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }) : '—'
     if (f.t === 'json') return <code style={{ fontSize: 12 }}>{JSON.stringify(x)}</code>
     if (f.t === 'restaurant') return restaurants.find((r) => r.id === x)?.name ?? x
+    if (f.t === 'color') return x ? <span className="row" style={{ gap: 8 }}><span className="swatch" style={{ background: x, width: 22, height: 22 }} />{x}</span> : '—'
     if (f.t === 'image') return x ? <img src={x} alt="" style={{ width: 96, height: 54, objectFit: 'cover', borderRadius: 10, display: 'block' }} /> : '—'
     return x ?? '—'
   }
@@ -51,6 +54,13 @@ export function Crud({ table, title, fields, order, readonly, single, note }: { 
           }} />
         </label>
         {val && f.nullable && <button type="button" className="btn btn-ghost btn-sm" onClick={() => on('')} aria-label="Remove picture"><X size={14} /></button>}
+      </div>)
+    if (f.t === 'color') return (
+      <div className="swatches" role="radiogroup" aria-label={f.k}>
+        {PALETTE.map((c) => <button key={c} type="button" role="radio" aria-checked={val === c} aria-label={c} className={`swatch ${val === c ? 'on' : ''}`} style={{ background: c }} onClick={() => on(c)} />)}
+        <label className={`swatch custom ${val && !PALETTE.includes(val) ? 'on' : ''}`} style={{ background: val && !PALETTE.includes(val) ? val : undefined }} title="Any colour">
+          <input type="color" value={/^#[0-9a-f]{6}$/i.test(val ?? '') ? val : '#ffe7d6'} onChange={(e) => on(e.target.value)} aria-label="Pick any colour" />
+        </label>
       </div>)
     if (f.t === 'bool') return <button type="button" className={`toggle ${val ? 'on' : ''}`} role="switch" aria-checked={!!val} aria-label={f.k} onClick={() => on(!val)} />
     if (f.t === 'select') return <select className="input" aria-label={f.k} value={val ?? ''} onChange={(e) => on(e.target.value)}>{f.opts!.map((o) => <option key={o}>{o}</option>)}</select>

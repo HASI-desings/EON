@@ -1,8 +1,8 @@
-import { Card, Empty, FadeIn, Input, PressableScale, Txt, colors, useI18n } from '@eon/native'
+import { BackButton, Card, Empty, FadeIn, Input, PressableScale, Txt, colors, useI18n } from '@eon/native'
 import { formatRs } from '@eon/shared'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useRouter } from 'expo-router'
-import { ArrowLeft, History } from 'lucide-react-native'
+import { History } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -28,7 +28,7 @@ export default function Search() {
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 }}>
-        <PressableScale onPress={() => router.back()} accessibilityLabel={t('back')} style={{ padding: 10 }}><ArrowLeft color={colors.ink} /></PressableScale>
+        <BackButton style={{ maxWidth: 130 }} />
         <View style={{ flex: 1 }}><Input value={q} onChangeText={setQ} placeholder={t('searchPlaceholder')} autoFocus returnKeyType="search" /></View>
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0, gap: 10 }} keyboardShouldPersistTaps="handled">

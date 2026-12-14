@@ -29,7 +29,7 @@ export function Riders() {
     setCash(c)
   }, [r.id])
   useEffect(() => { load() }, [load])
-  useLive(['riders', 'rider_codes', 'orders', 'rider_cash_handovers'], load, `restaurant_id=eq.${r.id}`)
+  useLive(['riders', 'orders', 'rider_cash_handovers', 'rider_codes'].map((t) => t === 'rider_codes' ? t : [t, `restaurant_id=eq.${r.id}`] as const), load)
 
   async function act(f: () => Promise<unknown>) { setErr(''); try { await f(); await load() } catch (e) { setErr(errorText(e)) } }
 

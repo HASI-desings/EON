@@ -12,6 +12,7 @@ Deno.serve(handle(async (req, body) => {
       need(emailOk(body.email), 400, 'invalid_email')
       need(typeof body.password === 'string' && body.password.length >= 8, 400, 'password_too_short')
       need(typeof body.restaurant_name === 'string' && body.restaurant_name.trim().length >= 2, 400, 'restaurant_name_required')
+      need(/^(92|0)?(3\d{9}|[1-9]\d{8,9})$/.test(String(body.phone ?? '').replace(/\D/g, '')), 400, 'invalid_phone')
       const { data: u, error } = await sb.auth.admin.createUser({
         email: body.email, password: body.password, email_confirm: true,
         app_metadata: { role: 'restaurant' }, user_metadata: { full_name: String(body.owner_name ?? '').slice(0, 60) },

@@ -1,12 +1,12 @@
-import { Btn, Card, Chip, ErrorBox, FadeIn, Input, PressableScale, SplitText, Txt, colors, useI18n } from '@eon/native'
+import { BackButton, Btn, Card, Chip, ErrorBox, FadeIn, Input, PressableScale, SplitText, Txt, colors, useI18n } from '@eon/native'
 import { parseEwkbPoint } from '@eon/shared'
 import * as Location from 'expo-location'
 import { useRouter } from 'expo-router'
-import { ArrowLeft, Check, LocateFixed, MapPin, Trash2 } from 'lucide-react-native'
+import { Check, LocateFixed, MapPin, Trash2 } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { errText, sb } from '../src/sb'
+import { errText, sb, getMe } from '../src/sb'
 import { useStore } from '../src/store'
 
 type Area = { id: string; name: string; name_ur: string | null; center: string; zone: string }
@@ -45,7 +45,7 @@ export default function Address() {
     if (line.trim().length < 3) return setErr(t('houseStreet'))
     setBusy(true)
     try {
-      const { data: u } = await sb.auth.getUser()
+      const { data: u } = await getMe()
       const { data, error } = await sb.from('addresses').insert({ user_id: u.user!.id, label, area_id: area?.id ?? null, line: line.trim(), landmark: landmark.trim(), location: `SRID=4326;POINT(${pt.lng} ${pt.lat})`, is_default: saved.length === 0 }).select().single()
       if (error) throw new Error(error.message)
       choose(data)
@@ -54,8 +54,8 @@ export default function Address() {
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
-        <PressableScale onPress={() => router.back()} accessibilityLabel={t('back')} style={{ padding: 10 }}><ArrowLeft color={colors.ink} /></PressableScale>
+      <View style={{ gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 }}>
+        <BackButton />
         <SplitText text={t('setLocation')} size={22} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">

@@ -1,5 +1,5 @@
 import { createClient, type Session } from '@supabase/supabase-js'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string
@@ -60,19 +60,42 @@ export function errorText(e: unknown): string {
  * Supabase Realtime streams row changes the signed-in user is allowed to read (RLS applies).
  * `filter` narrows to e.g. `restaurant_id=eq.<id>`.
  */
-export function useLive(tables: readonly string[], reload: () => unknown, filter?: string) {
-  const key = tables.join(',') + '|' + (filter ?? '')
+export type LiveSpec = string | readonly [table: string, filter: string]
+/**
+ * Live data: one Realtime subscription per table, so a filter one table can't take
+ * (e.g. a column it doesn't have) never silences the others. `filter` applies to plain
+ * table names; pass [table, filter] to give a table its own. Reloads within ~150 ms,
+ * re-subscribes if the socket drops, and polls every 15 s as a safety net.
+ */
+export function useLive(tables: readonly LiveSpec[], reload: () => unknown, filter?: string) {
+  const specs = tables.map((s) => (typeof s === 'string' ? [s, filter] as const : s))
+  const key = specs.map(([t, f]) => `${t}?${f ?? ''}`).join(',')
+  const fn = useRef(reload); fn.current = reload
   useEffect(() => {
-    let t: ReturnType<typeof setTimeout> | undefined
-    const kick = () => { clearTimeout(t); t = setTimeout(() => { reload() }, 250) }
-    const ch = sb.channel(`live:${key}:${Math.random().toString(36).slice(2)}`)
-    for (const table of tables) ch.on('postgres_changes' as any, { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, kick)
-    ch.subscribe()
+    let t: ReturnType<typeof setTimeout> | undefined, dead = false
+    const kick = () => { clearTimeout(t); t = setTimeout(() => { if (!dead) fn.current() }, 150) }
+    const chans: ReturnType<typeof sb.channel>[] = []
+    const open = (table: string, f?: string, tries = 0) => {
+      let retrying = false // removeChannel() itself reports CLOSED; handle each channel's failure once
+      const ch = sb.channel(`live:${table}:${f ?? ''}:${Math.random().toString(36).slice(2)}`)
+        .on('postgres_changes' as any, { event: '*', schema: 'public', table, ...(f ? { filter: f } : {}) }, kick)
+        .subscribe((status: string) => {
+          if (dead || retrying) return
+          if (status === 'SUBSCRIBED' && tries) kick() // caught up after a reconnect
+          if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') && tries < 20) {
+            retrying = true
+            setTimeout(() => sb.removeChannel(ch), 0); setTimeout(() => { if (!dead) open(table, f, tries + 1) }, Math.min(1000 * 2 ** tries, 15000))
+          }
+        })
+      chans.push(ch)
+    }
+    for (const [table, f] of specs) open(table, f)
+    const poll = setInterval(kick, 15000)
     const onFocus = () => kick() // also refresh when the window comes back into focus
     addEventListener('focus', onFocus)
-    return () => { clearTimeout(t); removeEventListener('focus', onFocus); sb.removeChannel(ch) }
+    return () => { dead = true; clearTimeout(t); clearInterval(poll); removeEventListener('focus', onFocus); chans.forEach((c) => sb.removeChannel(c)) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, reload])
+  }, [key])
 }
 
 /** Uploads an image to the public `media` bucket and returns its URL. */

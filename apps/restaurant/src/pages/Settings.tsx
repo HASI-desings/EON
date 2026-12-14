@@ -1,10 +1,10 @@
 import { DAY_NAMES, formatRs } from '@eon/shared'
 import { SpotlightCard } from '@eon/ui/web'
-import { CircleAlert, CircleCheck, Crown, Plus, Trash2 } from 'lucide-react'
+import { CircleAlert, CircleCheck, Crown, ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
-import { errorText, fn, rpc, sb, useLive } from '../lib/sb'
-import { checkRestaurant } from '../lib/validate'
+import { errorText, fn, rpc, sb, uploadImage, useLive } from '../lib/sb'
+import { checkRestaurant, phoneOk } from '../lib/validate'
 
 export function Settings() {
   const { r, role, reload } = useRestaurant()
@@ -23,6 +23,7 @@ export function Settings() {
   async function save() {
     setErr(''); setMsg('')
     const bad = checkRestaurant({ name: f.name, phone: f.phone, min_order: f.min_order, prep_time_min: f.prep_time_min, delivery_radius_m: f.delivery_radius_m })
+    if (!phoneOk(f.phone)) { setErr('Enter your restaurant’s phone number, like 0300 1234567 — riders and customers call this number.'); return }
     if (bad) { setErr(bad); return }
     const { error } = await sb.from('restaurants').update({
       name: f.name, phone: f.phone, description: f.description, min_order: Number(f.min_order), prep_time_min: Number(f.prep_time_min),
@@ -42,6 +43,7 @@ export function Settings() {
           <div className="row between" style={{ marginTop: 12 }}><div><b>Pause new orders</b><div className="muted" style={{ fontSize: 14 }}>You disappear from EON until you resume.</div></div><button className={`toggle ${r.is_paused ? 'on' : ''}`} role="switch" aria-checked={r.is_paused} aria-label="Pause new orders" onClick={() => flags({ p_paused: !r.is_paused })} /></div>
           <div className="row between" style={{ marginTop: 12 }}><div><b>Auto-print receipt on accept</b><div className="muted" style={{ fontSize: 14 }}>Uses your default 80 mm printer.</div></div><button className={`toggle ${f.auto_print ? 'on' : ''}`} role="switch" aria-checked={!!f.auto_print} aria-label="Auto print" onClick={() => setF({ ...f, auto_print: !f.auto_print })} /></div>
         </div>
+        {isOwner && <Pictures />}
         {isOwner && <div className="card" style={{ padding: 18 }}>
           <b>Restaurant</b>
           <div className="grid2" style={{ marginTop: 12 }}>
@@ -106,6 +108,49 @@ function Staff() {
         <input className="input" placeholder="Password (8+)" aria-label="Staff password" type="password" minLength={8} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
         <div className="row"><select className="input" aria-label="Role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="cashier">Cashier</option><option value="manager">Manager</option></select><button className="btn btn-primary" aria-label="Add staff"><Plus size={16} /></button></div>
       </form>
+      {err && <div className="err" role="alert" style={{ marginTop: 10 }}><CircleAlert size={16} aria-hidden />{err}</div>}
+    </div>
+  )
+}
+
+/** Background (cover) and logo pictures customers see on the restaurant's page and card. Saved the moment they upload. */
+function Pictures() {
+  const { r, reload } = useRestaurant()
+  const [busy, setBusy] = useState(''), [err, setErr] = useState('')
+  async function put(kind: 'cover_url' | 'logo_url', file?: File | null) {
+    if (!file) return
+    setErr(''); setBusy(kind)
+    try {
+      const url = await uploadImage(`restaurants/${r.id}`, file)
+      const { error } = await sb.from('restaurants').update({ [kind]: url, updated_at: new Date().toISOString() }).eq('id', r.id)
+      if (error) throw error
+      await reload()
+    } catch (e) { setErr(errorText(e)) } finally { setBusy('') }
+  }
+  async function clear(kind: 'cover_url' | 'logo_url') {
+    setErr('')
+    const { error } = await sb.from('restaurants').update({ [kind]: null }).eq('id', r.id)
+    if (error) setErr(errorText(error)); else reload()
+  }
+  const Slot = ({ kind, title, hint, wide }: { kind: 'cover_url' | 'logo_url'; title: string; hint: string; wide?: boolean }) => (
+    <div>
+      <div className="label">{title}</div>
+      <label className="pic-drop" style={{ aspectRatio: wide ? '16 / 7' : '1 / 1', backgroundImage: r[kind] ? `url(${r[kind]})` : undefined }}>
+        <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { put(kind, e.target.files?.[0]); e.target.value = '' }} />
+        {!r[kind] && <span className="row muted"><ImagePlus size={18} aria-hidden /> {busy === kind ? 'Uploading…' : 'Choose a picture'}</span>}
+        {r[kind] && <span className="pic-change">{busy === kind ? 'Uploading…' : 'Change'}</span>}
+      </label>
+      <div className="row between" style={{ marginTop: 6 }}><span className="muted" style={{ fontSize: 13 }}>{hint}</span>
+        {r[kind] && <button className="btn btn-ghost btn-sm" onClick={() => clear(kind)}>Remove</button>}</div>
+    </div>
+  )
+  return (
+    <div className="card" style={{ padding: 18 }}>
+      <b>Pictures customers see</b>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2.2fr) minmax(0,1fr)', gap: 16, marginTop: 12 }}>
+        <Slot kind="cover_url" title="Background picture" hint="Shown behind your name on your page and card. Wide photo, under 5 MB." wide />
+        <Slot kind="logo_url" title="Logo" hint="Square, under 5 MB." />
+      </div>
       {err && <div className="err" role="alert" style={{ marginTop: 10 }}><CircleAlert size={16} aria-hidden />{err}</div>}
     </div>
   )

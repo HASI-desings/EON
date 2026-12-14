@@ -1,19 +1,20 @@
-import { Btn, Card, Chip, ErrorBox, FadeIn, Input, LiveMap, Loading, Orbit, PressableScale, SplitText, StatusPill, Txt, colors, useI18n } from '@eon/native'
+import { BackButton, Btn, Card, Chip, ErrorBox, FadeIn, Input, LiveMap, Loading, Orbit, PressableScale, SplitText, StatusPill, Txt, colors, useI18n, usePageTitle } from '@eon/native'
 import { formatRs, parseEwkbPoint, pkTime, type LatLng } from '@eon/shared'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { ArrowLeft, Check, MessageCircle, Phone, Send, Star } from 'lucide-react-native'
-import { useEffect, useRef, useState } from 'react'
+import { Check, MessageCircle, Phone, Star } from 'lucide-react-native'
+import { useEffect, useState } from 'react'
+import Animated, { ZoomIn, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { Alert, Linking, Modal, ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { errText, fn, rpc, sb } from '../../src/sb'
+import { errText, fn, rpc, sb, getMe } from '../../src/sb'
 
 const FLOW = ['placed', 'accepted', 'preparing', 'ready', 'picked_up', 'on_the_way', 'delivered'] as const
 
 export default function Track() {
-  const { id } = useLocalSearchParams<{ id: string }>(), router = useRouter(), { t } = useI18n()
+  const { id, placed } = useLocalSearchParams<{ id: string; placed?: string }>(), router = useRouter(), { t } = useI18n()
   const [o, setO] = useState<any>(null), [items, setItems] = useState<any[]>([]), [rider, setRider] = useState<any>(null)
   const [riderPos, setRiderPos] = useState<LatLng | null>(null), [restPos, setRestPos] = useState<LatLng | null>(null)
-  const [chat, setChat] = useState<'restaurant' | 'rider' | null>(null), [rate, setRate] = useState(false), [report, setReport] = useState(false), [reviewed, setReviewed] = useState(false)
+  const [thanks, setThanks] = useState(placed === '1'), [rate, setRate] = useState(false), [report, setReport] = useState(false), [reviewed, setReviewed] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -38,6 +39,7 @@ export default function Track() {
     if (o?.restaurant_id) sb.from('restaurants').select('location, phone, name').eq('id', o.restaurant_id).single().then(({ data }) => { if (data) { setRestPos(parseEwkbPoint(data.location)); setO((x: any) => ({ ...x, _r: data })) } })
   }, [o?.restaurant_id])
 
+  usePageTitle('order/[id]', id, o?.code ? `${t('orders')} · ${o.code}` : null)
   if (!o) return <SafeAreaView style={{ flex: 1 }}><Loading /></SafeAreaView>
   const step = FLOW.indexOf(o.status), ended = o.status === 'rejected' || o.status === 'cancelled'
   const moving = o.status === 'picked_up' || o.status === 'on_the_way'
@@ -51,9 +53,9 @@ export default function Track() {
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
-        <PressableScale onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/orders'))} accessibilityLabel={t('back')} style={{ padding: 10 }}><ArrowLeft color={colors.ink} /></PressableScale>
-        <View style={{ flex: 1 }}><Txt size={13} color={colors.inkSoft}>{o.code} · {o._r?.name ?? ''}</Txt><StatusPill status={o.status} label={t(`status_${o.status}` as any)} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12 }}>
+        <BackButton fallback="/(tabs)/orders" />
+        <View style={{ flex: 1, alignItems: 'flex-end', gap: 4 }}><Txt size={13} color={colors.inkSoft} numberOfLines={1}>{o.code} · {o._r?.name ?? ''}</Txt><View style={{ alignSelf: 'flex-end' }}><StatusPill status={o.status} label={t(`status_${o.status}` as any)} /></View></View>
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0, gap: 14, paddingBottom: 60 }}>
         <FadeIn style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -72,14 +74,14 @@ export default function Track() {
           </View>
         )}
 
-        {(moving || o.status === 'ready') && <LiveMap restaurant={restPos} customer={parseEwkbPoint(o.delivery_location)} rider={riderPos} />}
+        {!ended && o.status !== 'delivered' && o.status !== 'placed' && <LiveMap restaurant={restPos} customer={parseEwkbPoint(o.delivery_location)} rider={riderPos} />}
 
         {rider && !ended && o.status !== 'delivered' && (
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.saffronTint, alignItems: 'center', justifyContent: 'center' }}><Txt weight="black" color={colors.saffronDeep}>{rider.full_name?.[0]}</Txt></View>
             <View style={{ flex: 1 }}><Txt weight="bold">{rider.full_name}</Txt><Txt size={13} color={colors.inkSoft}>{rider.bike_number}</Txt></View>
             <PressableScale onPress={() => Linking.openURL(`tel:${rider.phone}`)} accessibilityLabel={t('callRider')} style={{ padding: 12, backgroundColor: colors.greenTint, borderRadius: 14 }}><Phone size={20} color={colors.greenDeep} /></PressableScale>
-            <PressableScale onPress={() => setChat('rider')} accessibilityLabel={t('chatRider')} style={{ padding: 12, backgroundColor: colors.saffronTint, borderRadius: 14 }}><MessageCircle size={20} color={colors.saffronDeep} /></PressableScale>
+            <PressableScale onPress={() => router.push(`/chat/${id}`)} accessibilityLabel={t('chatRider')} style={{ padding: 12, backgroundColor: colors.saffronTint, borderRadius: 14 }}><MessageCircle size={20} color={colors.saffronDeep} /></PressableScale>
           </Card>
         )}
 
@@ -89,15 +91,12 @@ export default function Track() {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt weight="black">{t('total')} · {t('cod')}</Txt><Txt weight="black">{formatRs(o.total)}</Txt></View>
         </Card>
 
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Btn style={{ flex: 1 }} kind="ghost" label={t('chatRestaurant')} onPress={() => setChat('restaurant')} />
-          {o._r?.phone && <Btn kind="ghost" label="📞" onPress={() => Linking.openURL(`tel:${o._r.phone}`)} />}
-        </View>
+        {!!o._r?.phone && /\d{9,}/.test(String(o._r.phone).replace(/\D/g, '')) && <Btn kind="ghost" label={t('callRestaurant', { name: o._r.name })} icon={<Phone size={18} color={colors.ink} />} onPress={() => Linking.openURL(`tel:${o._r.phone}`)} />}
         {o.status === 'placed' && <Btn kind="danger" label={t('cancelOrder')} onPress={cancel} />}
         {o.status === 'delivered' && !reviewed && <Btn label={t('rateOrder')} onPress={() => setRate(true)} icon={<Star size={18} color={colors.onSaffron} />} />}
         {(o.status === 'delivered' || ended) && <Btn kind="ghost" label={t('reportIssue')} onPress={() => setReport(true)} />}
       </ScrollView>
-      {chat && <Chat orderId={id} thread={chat} onClose={() => setChat(null)} />}
+      <Thanks open={thanks} code={o.code} restaurant={o._r?.name ?? ''} onClose={() => { setThanks(false); router.setParams({ placed: undefined }) }} />
       {rate && <Rate orderId={id} hasRider={!!o.rider_id} onDone={() => { setRate(false); setReviewed(true) }} />}
       {report && <Report orderId={id} onClose={() => setReport(false)} />}
     </SafeAreaView>
@@ -110,38 +109,6 @@ function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () =
       <PressableScale onPress={onClose} accessibilityLabel="close" style={{ flex: 1, backgroundColor: 'rgba(31,26,23,0.45)' }}><View /></PressableScale>
       <View style={{ maxHeight: '80%', backgroundColor: colors.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 }}>{children}</View>
     </Modal>
-  )
-}
-
-function Chat({ orderId, thread, onClose }: { orderId: string; thread: 'restaurant' | 'rider'; onClose: () => void }) {
-  const { t } = useI18n(), [msgs, setMsgs] = useState<any[]>([]), [body, setBody] = useState(''), [me, setMe] = useState(''), ref = useRef<any>(null)
-  useEffect(() => {
-    sb.auth.getUser().then(({ data }) => setMe(data.user?.id ?? ''))
-    sb.from('order_messages').select('*').eq('order_id', orderId).eq('thread', thread).order('created_at').then(({ data }) => setMsgs(data ?? []))
-    const ch = sb.channel(`chat-${orderId}-${thread}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_messages', filter: `order_id=eq.${orderId}` }, (p: any) => { if (p.new.thread === thread) setMsgs((m) => (m.some((x) => x.id === p.new.id) ? m : [...m, p.new])) }).subscribe()
-    return () => { sb.removeChannel(ch) }
-  }, [orderId, thread])
-  async function send() {
-    const text = body.trim(); if (!text) return
-    setBody('')
-    const { data } = await sb.from('order_messages').insert({ order_id: orderId, thread, sender_id: me, sender_role: 'customer', body: text }).select().single()
-    if (data) setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data]))
-  }
-  return (
-    <Sheet onClose={onClose}>
-      <Txt size={18} weight="black">{thread === 'rider' ? t('chatRider') : t('chatRestaurant')}</Txt>
-      <ScrollView ref={ref} style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 8 }} onContentSizeChange={() => ref.current?.scrollToEnd()}>
-        {msgs.map((m) => (
-          <View key={m.id} style={{ alignSelf: m.sender_id === me ? 'flex-end' : 'flex-start', backgroundColor: m.sender_id === me ? colors.saffronTint : colors.surface, borderRadius: 16, padding: 10, maxWidth: '80%' }}>
-            <Txt size={14}>{m.body}</Txt><Txt size={11} color={colors.inkSoft}>{pkTime(m.created_at)}</Txt>
-          </View>
-        ))}
-      </ScrollView>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <View style={{ flex: 1 }}><Input value={body} onChangeText={setBody} placeholder={t('typeMessage')} maxLength={1000} onSubmitEditing={send} /></View>
-        <PressableScale onPress={send} accessibilityLabel={t('send')} style={{ padding: 14, backgroundColor: colors.saffron, borderRadius: 16 }}><Send size={20} color={colors.onSaffron} /></PressableScale>
-      </View>
-    </Sheet>
   )
 }
 
@@ -178,7 +145,7 @@ function Report({ orderId, onClose }: { orderId: string; onClose: () => void }) 
   const { t } = useI18n(), [cat, setCat] = useState('missing_item'), [desc, setDesc] = useState(''), [err, setErr] = useState('')
   const CATS = { missing_item: 'Missing item', wrong_item: 'Wrong item', late: 'Very late', quality: 'Food quality', rider: 'Rider behaviour', other: 'Other' }
   async function send() {
-    const { data: u } = await sb.auth.getUser()
+    const { data: u } = await getMe()
     const { error } = await sb.from('complaints').insert({ order_id: orderId, customer_id: u.user!.id, category: cat, description: desc.trim() })
     if (error) return setErr(error.message)
     Alert.alert(t('issueSent')); onClose()
@@ -191,5 +158,29 @@ function Report({ orderId, onClose }: { orderId: string; onClose: () => void }) 
       {!!err && <ErrorBox text={err} />}
       <Btn label={t('submit')} onPress={send} disabled={desc.trim().length < 5} />
     </Sheet>
+  )
+}
+
+/** Thank-you message box shown right after checkout: a ticked circle that pops in, then the order code. */
+function Thanks({ open, code, restaurant, onClose }: { open: boolean; code: string; restaurant: string; onClose: () => void }) {
+  const { t } = useI18n()
+  const pop = useSharedValue(0)
+  useEffect(() => { if (open) pop.value = withSpring(1, { damping: 11, stiffness: 160 }) }, [open, pop])
+  const ring = useAnimatedStyle(() => ({ transform: [{ scale: 0.4 + pop.value * 0.6 }], opacity: pop.value }))
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, backgroundColor: 'rgba(31,26,23,0.5)', alignItems: 'center', justifyContent: 'center', padding: 28 }}>
+        <Animated.View entering={ZoomIn.springify().damping(14)} style={{ width: '100%', maxWidth: 380, backgroundColor: colors.surface, borderRadius: 28, padding: 26, alignItems: 'center', gap: 12,
+          shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 30, shadowOffset: { width: 0, height: 14 }, elevation: 12 }}>
+          <Animated.View style={[{ width: 88, height: 88, borderRadius: 44, backgroundColor: colors.greenTint, alignItems: 'center', justifyContent: 'center' }, ring]}>
+            <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' }}><Check size={34} color="#FFF" strokeWidth={3} /></View>
+          </Animated.View>
+          <Txt size={22} weight="black" center>{t('thanksTitle')}</Txt>
+          <Txt color={colors.inkSoft} center>{t('thanksBody', { restaurant, code })}</Txt>
+          <View style={{ backgroundColor: colors.saffronTint, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}><Txt weight="black" color={colors.saffronDeep}>{code} · {t('cod')}</Txt></View>
+          <Btn style={{ alignSelf: 'stretch', marginTop: 6 }} label={t('gotIt')} onPress={onClose} />
+        </Animated.View>
+      </View>
+    </Modal>
   )
 }

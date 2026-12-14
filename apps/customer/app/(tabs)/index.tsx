@@ -1,12 +1,14 @@
 import { Btn, Card, Empty, FadeIn, Loading, PressableScale, ShinyText, SplitText, Txt, colors, useI18n, ErrorBox } from '@eon/native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { ChevronDown, MapPin, Search, ShoppingBag, Sparkles, Wrench } from 'lucide-react-native'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Animated, FlatList, RefreshControl, ScrollView, View } from 'react-native'
+import { Animated, FlatList, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { RestaurantCard, type Disc } from '../../src/RestaurantCard'
-import { errText, rpc, sb } from '../../src/sb'
+import { errText, rpc, sb, getMe } from '../../src/sb'
 import { NAROWAL, useStore } from '../../src/store'
 
 
@@ -15,14 +17,33 @@ export default function Home() {
   const { t } = useI18n(), router = useRouter(), { place, count, cart } = useStore()
   const [list, setList] = useState<Disc[] | null>(null), [banners, setBanners] = useState<any[]>([]), [err, setErr] = useState(''), [refreshing, setR] = useState(false)
   const at = place ?? NAROWAL
+  const { width } = useWindowDimensions(), bannerW = width - 40, [finderH, setFinderH] = useState(78)
   const load = useCallback(async () => {
     setErr('')
     try {
       const [d, b] = await Promise.all([rpc<Disc[]>('discover_restaurants', { p_lat: at.lat, p_lng: at.lng }), sb.from('banners').select('*').eq('active', true).order('sort')])
       setList(d); setBanners(b.data ?? [])
+      AsyncStorage.setItem('eon.home', JSON.stringify({ at, d, b: b.data ?? [] })).catch(() => {})
     } catch (e) { setErr(errText(e)); setList((l) => l ?? []) }
   }, [at.lat, at.lng])
+  // Show the last home screen instantly while fresh data loads.
+  useEffect(() => {
+    AsyncStorage.getItem('eon.home').then((c) => {
+      if (!c) return
+      try { const j = JSON.parse(c); if (j.at?.lat === at.lat && j.at?.lng === at.lng) { setList((l) => l ?? j.d); setBanners((x) => (x.length ? x : j.b)) } } catch { /* ignore */ }
+    })
+  }, [at.lat, at.lng])
   useEffect(() => { load() }, [load])
+  // Live: new banners, restaurants opening/closing, menu changes.
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined
+    const kick = () => { clearTimeout(t); t = setTimeout(load, 300) }
+    const ch = sb.channel(`home-${Math.random().toString(36).slice(2)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'banners' }, kick)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurants' }, kick)
+      .subscribe()
+    return () => { clearTimeout(t); sb.removeChannel(ch) }
+  }, [load])
 
   // Green "coming soon" toast that drops in from the top, then slides away.
   const toastY = useRef(new Animated.Value(-120)).current, [toast, setToast] = useState(''), toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -31,7 +52,7 @@ export default function Home() {
     clearTimeout(toastTimer.current)
     Animated.spring(toastY, { toValue: 0, useNativeDriver: true, damping: 18, stiffness: 220 }).start()
     toastTimer.current = setTimeout(() => Animated.timing(toastY, { toValue: -120, duration: 260, useNativeDriver: true }).start(), 2200)
-    sb.auth.getUser().then(({ data: u }) => u.user && sb.from('waitlist_interest').upsert({ user_id: u.user.id, vertical }, { onConflict: 'user_id,vertical', ignoreDuplicates: true }))
+    getMe().then(({ data: u }) => u.user && sb.from('waitlist_interest').upsert({ user_id: u.user.id, vertical }, { onConflict: 'user_id,vertical', ignoreDuplicates: true }))
   }
 
   const near = (list ?? []).filter((r) => r.delivers !== false)
@@ -80,21 +101,22 @@ export default function Home() {
         </View>
 
         {/* Food Finder CTA */}
-        <PressableScale onPress={() => router.push('/finder')} accessibilityLabel={t('finderButton')} style={{ marginHorizontal: 20, marginTop: 14 }}>
+        <View onLayout={(e) => setFinderH(Math.round(e.nativeEvent.layout.height))} style={{ marginHorizontal: 20, marginTop: 14 }}>
+        <PressableScale onPress={() => router.push('/finder')} accessibilityLabel={t('finderButton')}>
           <LinearGradient colors={[colors.ink, '#3A2C22']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ backgroundColor: colors.saffron, borderRadius: 14, padding: 10 }}><Sparkles size={22} color={colors.onSaffron} /></View>
             <View style={{ flex: 1 }}><Txt size={16} weight="bold" color="#FFF">{t('finderButton')}</Txt><Txt size={13} color="#E8D9CC">{t('finderButtonSub')}</Txt></View>
             <ShinyText>NEW</ShinyText>
           </LinearGradient>
         </PressableScale>
+        </View>
 
-        {/* banners */}
+        {/* banners — same size and shape as the Food Finder card above, swipe for more */}
         {banners.length > 0 && (
-          <FlatList horizontal data={banners} keyExtractor={(b) => b.id} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: 20, marginTop: 16 }}
+          <FlatList horizontal data={banners} keyExtractor={(b) => b.id} showsHorizontalScrollIndicator={false} pagingEnabled={false}
+            snapToInterval={bannerW + 12} decelerationRate="fast" contentContainerStyle={{ gap: 12, paddingHorizontal: 20, marginTop: 14 }}
             renderItem={({ item, index }) => (
-              <FadeIn i={index}><View style={{ width: 280, minHeight: 104, borderRadius: 20, padding: 16, backgroundColor: item.bg_color, justifyContent: 'center' }}>
-                <Txt size={18} weight="black">{item.title}</Txt>{!!item.subtitle && <Txt size={13} color={colors.inkSoft}>{item.subtitle}</Txt>}
-              </View></FadeIn>
+              <FadeIn i={index}><Banner b={item} w={bannerW} h={finderH} /></FadeIn>
             )} />
         )}
 
@@ -129,4 +151,23 @@ export default function Home() {
       )}
     </SafeAreaView>
   )
+}
+
+/** A home banner: uploaded picture fills the card (text sits on a soft shade), otherwise the chosen colour. */
+function Banner({ b, w, h }: { b: any; w: number; h: number }) {
+  const { locale } = useI18n(), router = useRouter()
+  const title = locale === 'ur' && b.title_ur ? b.title_ur : b.title
+  const bg = /^#[0-9a-f]{3,8}$/i.test(b.bg_color ?? '') ? b.bg_color : colors.saffronTint
+  const dark = /^#(1f1a17|16a34a|ff7a1a)$/i.test(bg)
+  const body = (
+    <View style={{ width: w, height: h, borderRadius: 20, overflow: 'hidden', backgroundColor: bg, justifyContent: 'center' }}>
+      {!!b.image_url && <Image source={{ uri: b.image_url }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" transition={200} />}
+      {!!b.image_url && <LinearGradient colors={['rgba(31,26,23,0.62)', 'rgba(31,26,23,0.05)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />}
+      {!!title?.trim() && <View style={{ paddingHorizontal: 16, maxWidth: '78%' }}>
+        <Txt size={16} weight="black" numberOfLines={1} color={b.image_url || dark ? '#FFF' : colors.ink}>{title.trim()}</Txt>
+        {!!b.subtitle && <Txt size={13} numberOfLines={1} color={b.image_url || dark ? '#F3E6DA' : colors.inkSoft}>{b.subtitle}</Txt>}
+      </View>}
+    </View>
+  )
+  return b.deeplink ? <PressableScale onPress={() => router.push(b.deeplink)} accessibilityLabel={title}>{body}</PressableScale> : body
 }
