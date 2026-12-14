@@ -2,13 +2,11 @@ import { Btn, Card, Chip, CountUp, FadeIn, Input, PressableScale, ShinyText, Spl
 import { formatRs, localPhone } from '@eon/shared'
 import * as Clipboard from 'expo-clipboard'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { Bell, ChevronRight, CircleHelp, Gift, Heart, LogOut, MapPin, MessageCircle } from 'lucide-react-native'
+import { Bell, ChevronRight, CircleHelp, Gift, Heart, LogOut, MapPin } from 'lucide-react-native'
 import { useCallback, useState } from 'react'
-import { Alert, Linking, ScrollView, Share, View } from 'react-native'
+import { Alert, ScrollView, Share, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { errText, rpc, sb } from '../../src/sb'
-
-const SUPPORT = '923000000000'
 
 export default function Profile() {
   const { t, locale, setLocale } = useI18n(), router = useRouter()
@@ -49,7 +47,6 @@ export default function Profile() {
           <Row icon={MapPin} label={t('addresses')} onPress={() => router.push('/address')} />
           <Row icon={Bell} label={t('inbox')} onPress={() => router.push('/inbox')} />
           <Row icon={Heart} label={t('favorites')} onPress={() => router.push('/favorites')} />
-          <Row icon={MessageCircle} label={t('support')} onPress={() => Linking.openURL(`https://wa.me/${SUPPORT}`)} />
           <Row icon={CircleHelp} label={t('faq')} onPress={() => setFaq(!faq)} />
           {faq && <View style={{ gap: 8, paddingBottom: 10 }}>
             <Txt size={14}><Txt weight="bold" size={14}>How do I pay? </Txt>Cash on delivery to the rider.</Txt>

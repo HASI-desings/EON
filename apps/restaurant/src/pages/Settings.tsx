@@ -3,7 +3,8 @@ import { SpotlightCard } from '@eon/ui/web'
 import { CircleAlert, CircleCheck, Crown, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
-import { errorText, fn, rpc, sb } from '../lib/sb'
+import { errorText, fn, rpc, sb, useLive } from '../lib/sb'
+import { checkRestaurant } from '../lib/validate'
 
 export function Settings() {
   const { r, role, reload } = useRestaurant()
@@ -12,13 +13,17 @@ export function Settings() {
   const [msg, setMsg] = useState(''), [err, setErr] = useState('')
   const [fees, setFees] = useState<any>(null)
   useEffect(() => { setF(r) }, [r])
-  useEffect(() => { sb.from('fee_settings').select('*').eq('id', 1).single().then(({ data }) => setFees(data)) }, [])
+  const loadFees = useCallback(() => { sb.from('fee_settings').select('*').eq('id', 1).single().then(({ data }) => setFees(data)) }, [])
+  useEffect(() => { loadFees() }, [loadFees])
+  useLive(['fee_settings'], loadFees)
 
   async function flags(p: { p_busy?: boolean; p_paused?: boolean }) {
     try { await rpc('set_restaurant_flags', { p_restaurant: r.id, p_busy: p.p_busy ?? null, p_paused: p.p_paused ?? null }); await reload() } catch (e) { setErr(errorText(e)) }
   }
   async function save() {
     setErr(''); setMsg('')
+    const bad = checkRestaurant({ name: f.name, phone: f.phone, min_order: f.min_order, prep_time_min: f.prep_time_min, delivery_radius_m: f.delivery_radius_m })
+    if (bad) { setErr(bad); return }
     const { error } = await sb.from('restaurants').update({
       name: f.name, phone: f.phone, description: f.description, min_order: Number(f.min_order), prep_time_min: Number(f.prep_time_min),
       delivery_radius_m: Number(f.delivery_radius_m), hours: f.hours, auto_print: f.auto_print, updated_at: new Date().toISOString(),
@@ -44,7 +49,7 @@ export function Settings() {
             <div><label className="label" htmlFor="sp">Phone</label><input id="sp" className="input" value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
             <div><label className="label" htmlFor="sm">Minimum order (Rs)</label><input id="sm" className="input" type="number" min={0} value={f.min_order} onChange={(e) => setF({ ...f, min_order: e.target.value })} /></div>
             <div><label className="label" htmlFor="st">Usual prep time (min)</label><input id="st" className="input" type="number" min={5} max={120} value={f.prep_time_min} onChange={(e) => setF({ ...f, prep_time_min: e.target.value })} /></div>
-            <div><label className="label" htmlFor="sr">Delivery radius (km)</label><input id="sr" className="input" type="number" min={0.5} max={30} step={0.5} value={f.delivery_radius_m / 1000} onChange={(e) => setF({ ...f, delivery_radius_m: Math.round(Number(e.target.value) * 1000) })} /></div>
+            <div><label className="label" htmlFor="sr">Delivery radius (km)</label><input id="sr" className="input" type="number" inputMode="decimal" step={0.5} value={Number.isFinite(Number(f.delivery_radius_m)) && f.delivery_radius_m !== '' ? f.delivery_radius_m / 1000 : ''} onChange={(e) => setF({ ...f, delivery_radius_m: e.target.value === '' ? '' : Math.round(Number(e.target.value) * 1000) })} /></div>
           </div>
           <label className="label" htmlFor="sd" style={{ marginTop: 12 }}>Description</label><textarea id="sd" className="input" value={f.description ?? ''} onChange={(e) => setF({ ...f, description: e.target.value })} />
           <div className="label" style={{ marginTop: 14 }}>Opening hours (Pakistan time · close before open = past midnight · 00:00–00:00 = 24 h)</div>

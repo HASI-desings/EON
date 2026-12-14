@@ -1,5 +1,6 @@
 import { createClient, type Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
+import { CONSTRAINT_WORDS } from './validate'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string
@@ -37,6 +38,13 @@ export function useSession() {
 /** Human copy for server error codes. */
 export function errorText(e: unknown): string {
   const m = (e as Error)?.message ?? String(e)
+  // Database rule broken → say which value is wrong, in words.
+  const ck = /violates check constraint "[a-z_]+?_([a-z_]+)_check"/.exec(m)
+  if (ck) { const hit = Object.keys(CONSTRAINT_WORDS).find((k) => ck[1].endsWith(k)); return hit ? CONSTRAINT_WORDS[hit] : 'One of the values is outside the allowed range. Please check the numbers you entered.' }
+  if (/value too long|invalid input syntax for type (integer|numeric)/.test(m)) return 'One of the numbers or texts is not valid. Please check what you entered.'
+  if (/duplicate key/.test(m)) return 'That already exists.'
+  if (/permission denied|row-level security/.test(m)) return 'You do not have permission to change this.'
+  if (/Failed to fetch|NetworkError|network/i.test(m)) return 'No internet connection. Check your connection and try again.'
   const map: Record<string, string> = {
     'Invalid login credentials': 'Email or password is wrong.',
     network_error: 'No internet connection. We will retry when you are back online.',
@@ -53,4 +61,35 @@ export function errorText(e: unknown): string {
   if (m.startsWith('invalid_transition')) return 'This order already moved on — refreshing.'
   if (m.startsWith('cannot_assign_in_status')) return 'Riders can only be assigned before pickup.'
   return m.replace(/_/g, ' ')
+}
+
+/**
+ * Live updates: re-runs `reload` (debounced) whenever any of `tables` changes in the database.
+ * Supabase Realtime streams row changes the signed-in user is allowed to read (RLS applies).
+ * `filter` narrows to e.g. `restaurant_id=eq.<id>`.
+ */
+export function useLive(tables: readonly string[], reload: () => unknown, filter?: string) {
+  const key = tables.join(',') + '|' + (filter ?? '')
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined
+    const kick = () => { clearTimeout(t); t = setTimeout(() => { reload() }, 250) }
+    const ch = sb.channel(`live:${key}:${Math.random().toString(36).slice(2)}`)
+    for (const table of tables) ch.on('postgres_changes' as any, { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, kick)
+    ch.subscribe()
+    const onFocus = () => kick() // also refresh when the window comes back into focus
+    addEventListener('focus', onFocus)
+    return () => { clearTimeout(t); removeEventListener('focus', onFocus); sb.removeChannel(ch) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, reload])
+}
+
+/** Uploads an image to the public `media` bucket and returns its URL. */
+export async function uploadImage(folder: string, file: File): Promise<string> {
+  if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) throw new Error('Pick a PNG, JPG or WebP picture.')
+  if (file.size > 5 * 1024 * 1024) throw new Error('That picture is over 5 MB. Pick a smaller one.')
+  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+  const path = `${folder}/${crypto.randomUUID()}.${ext}`
+  const { error } = await sb.storage.from('media').upload(path, file, { contentType: file.type, upsert: false })
+  if (error) throw new Error(error.message)
+  return sb.storage.from('media').getPublicUrl(path).data.publicUrl
 }

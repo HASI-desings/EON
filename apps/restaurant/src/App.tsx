@@ -1,7 +1,8 @@
 import { Aurora, OrbitMark, SplitText } from '@eon/ui/web'
-import { BarChart3, ClipboardList, LogOut, Settings as Cog, Star, UtensilsCrossed, Users, WifiOff } from 'lucide-react'
+import { BarChart3, ClipboardList, LifeBuoy, LogOut, Settings as Cog, Star, UtensilsCrossed, Users, WifiOff } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { sb, useSession } from './lib/sb'
+import { sb, useLive, useSession } from './lib/sb'
+import { openSupport } from './lib/support'
 import { Login } from './pages/Login'
 import { Orders } from './pages/Orders'
 import { Riders } from './pages/Riders'
@@ -10,6 +11,7 @@ import { Reviews } from './pages/Reviews'
 import { Reports } from './pages/Reports'
 import { Settings } from './pages/Settings'
 import { Setup } from './pages/Setup'
+import { Paywall } from './pages/Paywall'
 
 export type Restaurant = Record<string, any> & { id: string; name: string; status: string; plan: string; setup_complete: boolean }
 type Ctx = { r: Restaurant; role: 'owner' | 'manager' | 'cashier'; reload: () => Promise<void>; online: boolean }
@@ -47,6 +49,10 @@ function Authed({ userId }: { userId: string }) {
     setState(data?.restaurants ? { r: data.restaurants as unknown as Restaurant, role: data.role } : 'none')
   }, [userId])
   useEffect(() => { load() }, [load])
+  // Live: approval, plan changes, staff removal etc. show up without a refresh.
+  const rid = state && state !== 'none' ? state.r.id : null
+  useLive(['restaurants'], load, rid ? `id=eq.${rid}` : undefined)
+  useLive(['restaurant_staff'], load, `user_id=eq.${userId}`)
   useEffect(() => {
     const on = () => setOnline(true), off = () => setOnline(false)
     addEventListener('online', on); addEventListener('offline', off)
@@ -61,6 +67,14 @@ function Authed({ userId }: { userId: string }) {
 
   const ctx: Ctx = { r: state.r, role: state.role, reload: load, online }
   if (!state.r.setup_complete && state.role === 'owner') return <RestaurantCtx.Provider value={ctx}><Setup /></RestaurantCtx.Provider>
+  // Paywall: everything stays locked until EON's activation code is redeemed (checked in the database).
+  if (state.r.status === 'pending' && state.role === 'owner') return <RestaurantCtx.Provider value={ctx}><Paywall /></RestaurantCtx.Provider>
+  if (state.r.status !== 'approved') return (
+    <div className="login"><Aurora /><div className="card" style={{ padding: 28, maxWidth: 440, position: 'relative' }}>
+      <h2 style={{ marginTop: 0 }}>{state.r.status === 'pending' ? `${state.r.name} isn’t active yet` : `${state.r.name} is ${state.r.status}`}</h2>
+      <p className="muted">{state.r.status === 'pending' ? 'The owner needs to activate the restaurant with a code from EON.' : 'Please contact EON support to get your restaurant back online.'}</p>
+      <div className="row"><button className="btn btn-primary" onClick={() => openSupport(state.r.name)}><LifeBuoy size={16} aria-hidden /> Reach Support</button>
+        <button className="btn btn-ghost" onClick={() => sb.auth.signOut()}>Sign out</button></div></div></div>)
   const Page = PAGES.find((p) => p.id === page)!.el
   const visible = PAGES.filter((p) => state.role !== 'cashier' || ['orders', 'reviews'].includes(p.id))
 
@@ -74,15 +88,15 @@ function Authed({ userId }: { userId: string }) {
               <p.icon size={18} aria-hidden /> {p.label}
               {p.id === 'orders' && newCount > 0 && <span className="count" aria-label={`${newCount} new`}>{newCount}</span>}
             </button>))}
-          <div style={{ marginTop: 'auto', padding: 8, fontSize: 13, color: '#B9AA9B' }}>
-            <div style={{ color: '#fff', fontWeight: 700 }}>{state.r.name}</div>
+          <div style={{ marginTop: 'auto', padding: 8, fontSize: 13, color: 'var(--ink-soft)' }}>
+            <div style={{ color: 'var(--ink)', fontWeight: 700 }}>{state.r.name}</div>
             <div style={{ textTransform: 'capitalize' }}>{state.role} · {state.r.plan === 'marketplace' ? 'Marketplace' : 'Own delivery'}</div>
           </div>
+          <button className="nav" onClick={() => openSupport(state.r.name)}><LifeBuoy size={18} aria-hidden /> Reach Support</button>
           <button className="nav" onClick={() => sb.auth.signOut()}><LogOut size={18} aria-hidden /> Sign out</button>
         </aside>
         <main className="main">
           {!online && <div className="offline" role="status"><WifiOff size={16} aria-hidden /> Offline — showing the last known orders. We will re-sync automatically.</div>}
-          {state.r.status !== 'approved' && <div className="offline" role="status">Your restaurant is <b>{state.r.status}</b>. EON will approve it shortly — customers can’t see you until then.</div>}
           <Page onNewCount={setNewCount} />
         </main>
       </div>

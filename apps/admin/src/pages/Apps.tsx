@@ -26,9 +26,7 @@ export function Apps() {
   }, [page])
   return (
     <>
-      <Head title="Download app">
-        <a className="btn btn-ghost btn-sm" href={page} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Open public page</a>
-      </Head>
+      <Head title="Download app" />
       <p className="muted" style={{ marginTop: -6 }}>
         {rel ? <>Latest release <b>{rel.tag}</b> · {new Date(rel.date).toLocaleString('en-PK')}</> : err ? `Couldn’t reach GitHub (${err}) — links below still work.` : 'Loading release…'}
       </p>
@@ -51,11 +49,9 @@ export function Apps() {
         <div style={{ flex: 1, minWidth: 240 }}>
           <h3 style={{ margin: '0 0 6px' }}>Public customer download page</h3>
           <p className="muted" style={{ margin: '0 0 10px' }}>Share this link or QR with customers. It offers only the customer app.</p>
-          <code style={{ fontSize: 14 }}>{page}</code>
+          <code style={{ fontSize: 14, display: 'block', marginBottom: 12 }}>{page}</code>
+          <a className="btn btn-primary" href={page} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}><ExternalLink size={18} aria-hidden /> Open Page</a>
         </div>
-      </div>
-      <div className="card" style={{ marginTop: 18, padding: 0, overflow: 'hidden', height: 620 }}>
-        <iframe title="Public download page preview" src={page} style={{ width: '100%', height: '100%', border: 0 }} />
       </div>
     </>
   )

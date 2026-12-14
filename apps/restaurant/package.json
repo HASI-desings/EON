@@ -27,6 +27,7 @@
     "electron-updater": "^6.8.11",
     "framer-motion": "^15.0.2",
     "lucide-react": "^1.91.0",
+    "maplibre-gl": "^6.22.0",
     "qrcode": "1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0"
@@ -44,14 +45,62 @@
     "appId": "pk.eon.restaurant",
     "productName": "EON Restaurant",
     "artifactName": "EON-Restaurant-${version}-${os}-${arch}.${ext}",
-    "directories": { "output": "release", "buildResources": "build" },
-    "files": ["dist/**", "electron/**", "package.json"],
-    "extraMetadata": { "main": "electron/main.cjs" },
-    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "category": "public.app-category.business", "icon": "build/icon.icns", "identity": null },
-    "dmg": { "title": "EON Restaurant", "background": null },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "EON Restaurant" },
-    "linux": { "icon": "build/icon.png", "category": "Office" },
-    "publish": [{ "provider": "github", "owner": "HASI-desings", "repo": "EON" }]
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "extraMetadata": {
+      "main": "electron/main.cjs"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.business",
+      "icon": "build/icon.icns",
+      "identity": null
+    },
+    "dmg": {
+      "title": "EON Restaurant",
+      "background": null
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "EON Restaurant"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Office"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "HASI-desings",
+        "repo": "EON"
+      }
+    ]
   }
 }

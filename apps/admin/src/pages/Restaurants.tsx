@@ -2,7 +2,7 @@ import { formatRs } from '@eon/shared'
 import { CircleAlert, Star } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Head } from '../App'
-import { errorText, rpc, sb } from '../lib/sb'
+import { errorText, rpc, sb, useLive } from '../lib/sb'
 
 const FILTERS = ['pending', 'approved', 'suspended', 'rejected'] as const
 export function Restaurants() {
@@ -10,6 +10,7 @@ export function Restaurants() {
   const [q, setQ] = useState('')
   const load = useCallback(() => { sb.from('restaurants').select('id, name, slug, status, plan, phone, address_line, rating_avg, rating_count, min_order, created_at, riders(count), menu_items(count)').eq('status', f).order('created_at', { ascending: false }).then(({ data }) => setList(data ?? [])) }, [f])
   useEffect(() => { load() }, [load])
+  useLive(['restaurants', 'riders', 'menu_items'], load)
   const act = async (fnName: string, args: Record<string, unknown>) => { setErr(''); try { await rpc(fnName, args); load() } catch (e) { setErr(errorText(e)) } }
   const shown = list.filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()))
   return (

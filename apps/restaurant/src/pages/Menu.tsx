@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { CircleAlert, ImagePlus, Pencil, Plus, Tag, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
-import { errorText, rpc, sb } from '../lib/sb'
+import { errorText, rpc, sb, useLive } from '../lib/sb'
 
 type Group = { id: 'fast_food' | 'desi' | 'dessert'; name_en: string }
 type DT = { id: string; group_id: string; name_en: string }
@@ -28,20 +28,32 @@ export function Menu() {
     setCats(c.data ?? []); setItems(i.data ?? []); setGroups((g.data ?? []) as Group[]); setTypes(t.data ?? [])
   }, [r.id])
   useEffect(() => { load() }, [load])
+  useLive(['menu_categories', 'menu_items', 'item_variants', 'item_addons', 'menu_item_dish_types'], load)
 
   async function act(f: () => Promise<unknown>) { setErr(''); try { await f(); await load() } catch (e) { setErr(errorText(e)) } }
-  async function addCategory() {
-    const name = prompt('Category name (e.g. Burgers)')?.trim(); if (!name) return
-    act(async () => { const { error } = await sb.from('menu_categories').insert({ restaurant_id: r.id, name, sort: cats.length }); if (error) throw error })
+  // Inline form (Electron has no window.prompt, which is why the old button did nothing).
+  const [newCat, setNewCat] = useState<string | null>(null)
+  async function addCategory(e?: React.FormEvent) {
+    e?.preventDefault()
+    const name = (newCat ?? '').trim()
+    if (name.length < 2) { setErr('Type a category name, like “Burgers” or “BBQ”.'); return }
+    if (cats.some((c) => c.name.toLowerCase() === name.toLowerCase())) { setErr(`You already have a “${name}” category.`); return }
+    await act(async () => { const { error } = await sb.from('menu_categories').insert({ restaurant_id: r.id, name, sort: cats.length }); if (error) throw error })
+    setNewCat(null)
   }
   const typeName = (id: string) => types.find((t) => t.id === id)?.name_en ?? ''
 
   return (
     <div>
-      <PageHead title="Menu">{canEdit && <><button className="btn btn-ghost" onClick={addCategory}><Plus size={16} aria-hidden /> Category</button>
+      <PageHead title="Menu">{canEdit && <><button className="btn btn-ghost" onClick={() => { setErr(''); setNewCat('') }}><Plus size={16} aria-hidden /> Category</button>
         <button className="btn btn-primary" disabled={!cats.length} onClick={() => setEdit({ category_id: cats[0]?.id, name: '', base_price: 0, dish_group_id: '', dish_type_ids: [], variants: [], addons: [], in_stock: true })}><Plus size={16} aria-hidden /> Item</button></>}</PageHead>
       <div className="page">
         {err && <div className="err" role="alert" style={{ marginBottom: 12 }}><CircleAlert size={16} aria-hidden />{err}</div>}
+        {newCat !== null && <form className="card row" style={{ padding: 14, marginBottom: 14, gap: 10 }} onSubmit={addCategory}>
+          <input className="input" autoFocus maxLength={40} placeholder="Category name, e.g. Burgers" aria-label="New category name" value={newCat} onChange={(e) => setNewCat(e.target.value)} />
+          <button className="btn btn-primary" type="submit" style={{ whiteSpace: 'nowrap' }}><Plus size={16} aria-hidden /> Add category</button>
+          <button className="btn btn-ghost" type="button" onClick={() => setNewCat(null)}>Cancel</button>
+        </form>}
         {!cats.length && <div className="empty">Start by adding a category, then your dishes. Every dish needs Food Finder tags so hungry customers can find it.</div>}
         {cats.map((c) => (
           <section key={c.id} style={{ marginBottom: 26 }}>

@@ -2,8 +2,8 @@ import { Btn, Card, Empty, FadeIn, Loading, PressableScale, ShinyText, SplitText
 import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { ChevronDown, MapPin, Search, ShoppingBag, Sparkles, Wrench } from 'lucide-react-native'
-import { useCallback, useEffect, useState } from 'react'
-import { Alert, FlatList, RefreshControl, ScrollView, View } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Animated, FlatList, RefreshControl, ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { RestaurantCard, type Disc } from '../../src/RestaurantCard'
 import { errText, rpc, sb } from '../../src/sb'
@@ -24,19 +24,23 @@ export default function Home() {
   }, [at.lat, at.lng])
   useEffect(() => { load() }, [load])
 
-  async function notify(vertical: 'mart' | 'services') {
-    const { data: u } = await sb.auth.getUser()
-    if (!u.user) return
-    await sb.from('waitlist_interest').upsert({ user_id: u.user.id, vertical }, { onConflict: 'user_id,vertical', ignoreDuplicates: true })
-    Alert.alert('EON', t('notified'))
+  // Green "coming soon" toast that drops in from the top, then slides away.
+  const toastY = useRef(new Animated.Value(-120)).current, [toast, setToast] = useState(''), toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  function notify(vertical: 'mart' | 'services') {
+    setToast(`${t(vertical)} · ${t('comingSoon')}`)
+    clearTimeout(toastTimer.current)
+    Animated.spring(toastY, { toValue: 0, useNativeDriver: true, damping: 18, stiffness: 220 }).start()
+    toastTimer.current = setTimeout(() => Animated.timing(toastY, { toValue: -120, duration: 260, useNativeDriver: true }).start(), 2200)
+    sb.auth.getUser().then(({ data: u }) => u.user && sb.from('waitlist_interest').upsert({ user_id: u.user.id, vertical }, { onConflict: 'user_id,vertical', ignoreDuplicates: true }))
   }
 
-  const sorted = (f: (a: Disc, b: Disc) => number) => [...(list ?? [])].sort(f).slice(0, 8)
+  const near = (list ?? []).filter((r) => r.delivers !== false)
+  const sorted = (f: (a: Disc, b: Disc) => number) => [...near].sort(f).slice(0, 8)
   const sections = list && list.length ? [
-    { k: 'featured', title: t('featured'), data: list.filter((r) => r.is_featured) },
-    { k: 'again', title: t('orderAgain'), data: list.filter((r) => r.ordered_before) },
+    { k: 'featured', title: t('featured'), data: near.filter((r) => r.is_featured) },
+    { k: 'again', title: t('orderAgain'), data: near.filter((r) => r.ordered_before) },
     { k: 'top', title: t('topRated'), data: sorted((a, b) => b.rating_avg - a.rating_avg) },
-    { k: 'deals', title: t('deals'), data: list.filter((r) => r.has_deal) },
+    { k: 'deals', title: t('deals'), data: near.filter((r) => r.has_deal) },
     { k: 'fast', title: t('fastDelivery'), data: sorted((a, b) => a.eta_min - b.eta_min) },
   ].filter((s) => s.data.length) : []
 
@@ -66,11 +70,11 @@ export default function Home() {
           <View style={{ flex: 1, gap: 10 }}>
             <PressableScale onPress={() => notify('mart')} accessibilityLabel={t('mart')} style={{ flex: 1, backgroundColor: colors.greenTint, borderRadius: 18, padding: 10, gap: 2 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ShoppingBag size={16} color={colors.greenDeep} /><Txt weight="bold" color={colors.greenDeep}>{t('mart')}</Txt></View>
-              <Txt size={11} color={colors.greenDeep}>{t('comingSoon')} · {t('notifyMe')}</Txt>
+              <Txt size={11} color={colors.greenDeep}>{t('comingSoon')}</Txt>
             </PressableScale>
             <PressableScale onPress={() => notify('services')} accessibilityLabel={t('services')} style={{ flex: 1, backgroundColor: colors.blueTint, borderRadius: 18, padding: 10, gap: 2 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Wrench size={16} color={colors.blue} /><Txt weight="bold" color={colors.blue}>{t('services')}</Txt></View>
-              <Txt size={11} color={colors.blue}>{t('comingSoon')} · {t('notifyMe')}</Txt>
+              <Txt size={11} color={colors.blue}>{t('comingSoon')}</Txt>
             </PressableScale>
           </View>
         </View>
@@ -109,10 +113,15 @@ export default function Home() {
         {list && list.length > 0 && (
           <View style={{ marginTop: 22, paddingHorizontal: 20, gap: 12 }}>
             <SplitText text={t('nearYou')} size={20} />
-            {[...list].sort((a, b) => Number(a.distance_km) - Number(b.distance_km)).map((r, i) => <FadeIn key={r.id} i={i}><RestaurantCard r={r} wide /></FadeIn>)}
+            {[...list].sort((a, b) => Number(b.delivers !== false) - Number(a.delivers !== false) || Number(a.distance_km) - Number(b.distance_km)).map((r, i) => <FadeIn key={r.id} i={i}><RestaurantCard r={r} wide /></FadeIn>)}
           </View>
         )}
       </ScrollView>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 12, left: 20, right: 20, transform: [{ translateY: toastY }], alignItems: 'center' }}>
+        <View style={{ marginTop: 40, backgroundColor: colors.greenDeep, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
+          <Txt weight="bold" color="#FFF">{toast}</Txt>
+        </View>
+      </Animated.View>
       {count > 0 && cart && (
         <View style={{ position: 'absolute', left: 16, right: 16, bottom: 12 }}>
           <Card style={{ padding: 8 }}><Btn label={`${t('viewCart')} · ${count} · ${cart.restaurant_name}`} onPress={() => router.push('/cart')} /></Card>

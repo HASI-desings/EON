@@ -2,9 +2,9 @@ import { formatRs } from '@eon/shared'
 import { CountUp } from '@eon/ui/web'
 import { motion } from 'framer-motion'
 import { Download } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
-import { errorText, rpc } from '../lib/sb'
+import { errorText, rpc, useLive } from '../lib/sb'
 
 const RANGES = { '7d': 7, '30d': 30, '90d': 90 } as const
 
@@ -12,10 +12,12 @@ export function Reports() {
   const { r } = useRestaurant()
   const [range, setRange] = useState<keyof typeof RANGES>('30d')
   const [d, setD] = useState<any>(null), [err, setErr] = useState('')
-  useEffect(() => {
+  const load = useCallback(() => {
     const to = new Date(), from = new Date(Date.now() - RANGES[range] * 86400_000)
     rpc('restaurant_report', { p_restaurant: r.id, p_from: from.toISOString(), p_to: to.toISOString() }).then(setD).catch((e) => setErr(errorText(e)))
   }, [r.id, range])
+  useEffect(() => { load() }, [load])
+  useLive(['orders'], load, `restaurant_id=eq.${r.id}`)
 
   function csv() {
     const rows = [['day', 'orders', 'sales_rs'], ...(d?.by_day ?? []).map((x: any) => [x.day, x.orders, x.sales])]

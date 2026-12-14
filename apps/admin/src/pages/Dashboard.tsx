@@ -9,10 +9,14 @@ export function Dashboard() {
   const [s, setS] = useState<any>(null), [err, setErr] = useState('')
   const [recent, setRecent] = useState<any[]>([])
   useEffect(() => {
-    const load = () => rpc('admin_stats').then(setS).catch((e) => setErr(errorText(e)))
+    const load = () => {
+      rpc('admin_stats').then(setS).catch((e) => setErr(errorText(e)))
+      sb.from('orders').select('id, code, status, total, placed_at, restaurants(name)').order('placed_at', { ascending: false }).limit(12).then(({ data }) => setRecent(data ?? []))
+    }
     load()
-    sb.from('orders').select('id, code, status, total, placed_at, restaurants(name)').order('placed_at', { ascending: false }).limit(12).then(({ data }) => setRecent(data ?? []))
-    const ch = sb.channel('admin-orders').on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, load).subscribe()
+    const ch = sb.channel('admin-dash')
+    for (const table of ['orders', 'restaurants', 'complaints', 'profiles']) ch.on('postgres_changes', { event: '*', schema: 'public', table }, load)
+    ch.subscribe()
     return () => { sb.removeChannel(ch) }
   }, [])
   const tiles = s ? [

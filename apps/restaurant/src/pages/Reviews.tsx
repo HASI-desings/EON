@@ -3,7 +3,7 @@ import { AnimatedItem, CountUp } from '@eon/ui/web'
 import { MessageSquareReply, Star } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
-import { errorText, rpc, sb } from '../lib/sb'
+import { errorText, rpc, sb, useLive } from '../lib/sb'
 
 const Stars = ({ n }: { n: number }) => <span className="row" style={{ gap: 2 }} aria-label={`${n} out of 5`}>{[1, 2, 3, 4, 5].map((i) => <Star key={i} size={15} fill={i <= n ? '#FFC83D' : 'none'} color={i <= n ? '#E0A800' : '#D8CCBF'} aria-hidden />)}</span>
 
@@ -12,6 +12,7 @@ export function Reviews() {
   const [list, setList] = useState<any[]>([]), [reply, setReply] = useState<Record<string, string>>({}), [err, setErr] = useState('')
   const load = useCallback(() => { sb.from('reviews').select('*').eq('restaurant_id', r.id).order('created_at', { ascending: false }).limit(100).then(({ data }) => setList(data ?? [])) }, [r.id])
   useEffect(() => { load() }, [load])
+  useLive(['reviews'], load, `restaurant_id=eq.${r.id}`)
   const avg = list.length ? list.reduce((a, x) => a + x.food_rating, 0) / list.length : 0
   return (
     <div>

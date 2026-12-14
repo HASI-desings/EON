@@ -24,7 +24,7 @@ export default function CartScreen() {
   }, [])
   useEffect(() => {
     if (!cart || !place) return
-    rpc<any[]>('discover_restaurants', { p_lat: place.lat, p_lng: place.lng }).then((rows) => { const r = rows.find((x) => x.id === cart.restaurant_id); setKm(r ? Number(r.distance_km) : -1) }).catch(() => {})
+    rpc<any[]>('discover_restaurants', { p_lat: place.lat, p_lng: place.lng }).then((rows) => { const r = rows.find((x) => x.id === cart.restaurant_id); setKm(r && r.delivers !== false ? Number(r.distance_km) : -1) }).catch(() => {})
   }, [cart?.restaurant_id, place?.lat, place?.lng])
 
   const price = useMemo(() => cart && fees ? priceOrder({

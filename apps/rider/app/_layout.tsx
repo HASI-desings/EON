@@ -25,13 +25,27 @@ function Gate() {
   // Revoked by the restaurant, or the code was used on another phone → sign out.
   useEffect(() => {
     if (!session) return
+    let done = false
+    const kick = async () => {
+      if (done) return
+      done = true; stopTracking()
+      await sb.auth.signOut({ scope: 'local' }).catch(() => {})
+      Alert.alert('EON Rider', 'You were removed by your restaurant, so this phone was signed out.')
+    }
     const check = async () => {
+      if (done) return
+      // A removed rider's login is deleted on the server: either check below reports it.
+      const u = await sb.auth.getUser().catch(() => null)
+      if (u && u.error && /not.?found|does not exist|invalid|jwt/i.test(u.error.message)) return kick()
       const r = await rpc<any>('rider_session_check', { p_device: await deviceId() }).catch(() => null)
-      if (r && !r.ok) { stopTracking(); await sb.auth.signOut(); Alert.alert('EON Rider', 'You were signed out by your restaurant.') }
+      if (r && !r.ok) kick()
     }
     check()
+    // Instant: any change to riders wakes a check. Fallback: every 10 s and on app resume.
+    const ch = sb.channel(`rider-gate-${session.user.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'riders' }, () => check()).subscribe()
+    const iv = setInterval(check, 10_000)
     const s = AppState.addEventListener('change', (st) => { if (st === 'active') check() })
-    return () => s.remove()
+    return () => { s.remove(); clearInterval(iv); sb.removeChannel(ch) }
   }, [session?.user?.id])
   if (session === undefined) return <View style={{ flex: 1, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center' }}><Orbit size={72} /></View>
   return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }} />

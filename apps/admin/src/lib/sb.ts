@@ -54,3 +54,34 @@ export function errorText(e: unknown): string {
   if (m.startsWith('cannot_assign_in_status')) return 'Riders can only be assigned before pickup.'
   return m.replace(/_/g, ' ')
 }
+
+/**
+ * Live updates: re-runs `reload` (debounced) whenever any of `tables` changes in the database.
+ * Supabase Realtime streams row changes the signed-in user is allowed to read (RLS applies).
+ * `filter` narrows to e.g. `restaurant_id=eq.<id>`.
+ */
+export function useLive(tables: readonly string[], reload: () => unknown, filter?: string) {
+  const key = tables.join(',') + '|' + (filter ?? '')
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined
+    const kick = () => { clearTimeout(t); t = setTimeout(() => { reload() }, 250) }
+    const ch = sb.channel(`live:${key}:${Math.random().toString(36).slice(2)}`)
+    for (const table of tables) ch.on('postgres_changes' as any, { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, kick)
+    ch.subscribe()
+    const onFocus = () => kick() // also refresh when the window comes back into focus
+    addEventListener('focus', onFocus)
+    return () => { clearTimeout(t); removeEventListener('focus', onFocus); sb.removeChannel(ch) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, reload])
+}
+
+/** Uploads an image to the public `media` bucket and returns its URL. */
+export async function uploadImage(folder: string, file: File): Promise<string> {
+  if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) throw new Error('Pick a PNG, JPG or WebP picture.')
+  if (file.size > 5 * 1024 * 1024) throw new Error('That picture is over 5 MB. Pick a smaller one.')
+  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+  const path = `${folder}/${crypto.randomUUID()}.${ext}`
+  const { error } = await sb.storage.from('media').upload(path, file, { contentType: file.type, upsert: false })
+  if (error) throw new Error(error.message)
+  return sb.storage.from('media').getPublicUrl(path).data.publicUrl
+}

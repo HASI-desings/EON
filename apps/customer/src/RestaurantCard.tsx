@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router'
 import { Bike, Clock, Star } from 'lucide-react-native'
 import { View } from 'react-native'
 
-export type Disc = { id: string; name: string; name_ur: string | null; cover_url: string | null; cuisines: string[]; rating_avg: number; rating_count: number; distance_km: number; eta_min: number; delivery_fee: number; min_order: number; is_open: boolean; is_busy: boolean; accepting: boolean; is_featured: boolean; has_deal: boolean; ordered_before: boolean }
+export type Disc = { id: string; name: string; name_ur: string | null; cover_url: string | null; cuisines: string[]; rating_avg: number; rating_count: number; distance_km: number; eta_min: number; delivery_fee: number; min_order: number; is_open: boolean; is_busy: boolean; accepting: boolean; is_featured: boolean; has_deal: boolean; ordered_before: boolean; delivers?: boolean }
 
 /** Placeholder art when a restaurant has no cover yet: a warm gradient with its initial. */
 export function Cover({ uri, name, h = 140 }: { uri: string | null; name: string; h?: number }) {
@@ -20,14 +20,15 @@ export function Cover({ uri, name, h = 140 }: { uri: string | null; name: string
 
 export function RestaurantCard({ r, wide }: { r: Disc; wide?: boolean }) {
   const router = useRouter(), { t, locale } = useI18n()
-  const closed = !r.accepting
+  const closed = !r.accepting, far = r.delivers === false
   return (
     <PressableScale onPress={() => router.push(`/restaurant/${r.id}`)} accessibilityLabel={r.name}
       style={{ width: wide ? '100%' : 260, backgroundColor: colors.surface, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: '#F3E9DE' }}>
-      <View style={{ opacity: closed ? 0.55 : 1 }}><Cover uri={r.cover_url} name={r.name} /></View>
+      <View style={{ opacity: closed || far ? 0.55 : 1 }}><Cover uri={r.cover_url} name={r.name} /></View>
       <View style={{ position: 'absolute', top: 10, left: 10, flexDirection: 'row', gap: 6 }}>
         {r.has_deal && <View style={{ backgroundColor: colors.ink, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}><Txt size={11} weight="bold" color="#FFD9BF">% {t('deals')}</Txt></View>}
         {closed && <View style={{ backgroundColor: colors.surface, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}><Txt size={11} weight="bold">⊘ {r.is_open ? t('busy') : t('closed')}</Txt></View>}
+        {far && <View style={{ backgroundColor: colors.surface, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}><Txt size={11} weight="bold">📍 {t('tooFar')}</Txt></View>}
       </View>
       <View style={{ padding: 12, gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

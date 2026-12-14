@@ -1,15 +1,17 @@
-import { CircleAlert, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
+import { CircleAlert, ImagePlus, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Head } from '../App'
-import { errorText, sb } from '../lib/sb'
+import { errorText, sb, uploadImage, useLive } from '../lib/sb'
 
-type Field = { k: string; t: 'text' | 'number' | 'bool' | 'select' | 'datetime' | 'json' | 'restaurant'; opts?: readonly string[]; nullable?: boolean; upper?: boolean }
+type Field = { k: string; t: 'text' | 'number' | 'bool' | 'select' | 'datetime' | 'json' | 'restaurant' | 'image'; opts?: readonly string[]; nullable?: boolean; upper?: boolean }
 
 /** One screen for every admin-managed config table. Writes are RLS-checked (is_admin) and audit-logged by triggers. */
 export function Crud({ table, title, fields, order, readonly, single, note }: { table: string; title: string; fields: readonly Field[]; order: string; readonly?: boolean; single?: boolean; note?: string }) {
   const [rows, setRows] = useState<any[]>([]), [edit, setEdit] = useState<any | null>(null), [err, setErr] = useState('')
   const [restaurants, setRestaurants] = useState<any[]>([])
   const load = useCallback(() => { sb.from(table).select('*').order(order, { ascending: order === 'sort' || order === 'id' }).limit(300).then(({ data, error }) => { if (error) setErr(errorText(error)); setRows(data ?? []) }) }, [table, order])
+  useLive([table], load)
+  const [uploading, setUploading] = useState('')
   useEffect(() => { load(); if (fields.some((f) => f.t === 'restaurant')) sb.from('restaurants').select('id, name').order('name').then(({ data }) => setRestaurants(data ?? [])) }, [load, fields])
 
   async function save() {
@@ -19,7 +21,7 @@ export function Crud({ table, title, fields, order, readonly, single, note }: { 
       let x = edit[f.k]
       if (f.t === 'number') x = x === '' || x == null ? (f.nullable ? null : 0) : Number(x)
       if (f.t === 'text' && f.upper && x) x = String(x).toUpperCase().trim()
-      if ((f.t === 'text' || f.t === 'datetime') && f.nullable && !x) x = null
+      if ((f.t === 'text' || f.t === 'datetime' || f.t === 'image') && f.nullable && !x) x = null
       if (f.t === 'datetime' && x) x = new Date(x).toISOString()
       v[f.k] = x
     }
@@ -31,11 +33,25 @@ export function Crud({ table, title, fields, order, readonly, single, note }: { 
     if (f.t === 'datetime') return x ? new Date(x).toLocaleString('en-PK', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }) : '—'
     if (f.t === 'json') return <code style={{ fontSize: 12 }}>{JSON.stringify(x)}</code>
     if (f.t === 'restaurant') return restaurants.find((r) => r.id === x)?.name ?? x
+    if (f.t === 'image') return x ? <img src={x} alt="" style={{ width: 96, height: 54, objectFit: 'cover', borderRadius: 10, display: 'block' }} /> : '—'
     return x ?? '—'
   }
   const input = (f: Field) => {
     const val = edit[f.k]
     const on = (x: unknown) => setEdit({ ...edit, [f.k]: x })
+    if (f.t === 'image') return (
+      <div className="row" style={{ gap: 10 }}>
+        {val && <img src={val} alt="" style={{ width: 72, height: 44, objectFit: 'cover', borderRadius: 10 }} />}
+        <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer' }}>
+          <ImagePlus size={16} aria-hidden />{uploading === f.k ? 'Uploading…' : val ? 'Change picture' : 'Upload picture'}
+          <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={async (e) => {
+            const file = e.target.files?.[0]; if (!file) return
+            setErr(''); setUploading(f.k)
+            try { on(await uploadImage(table, file)) } catch (x) { setErr(errorText(x)) } finally { setUploading('') }
+          }} />
+        </label>
+        {val && f.nullable && <button type="button" className="btn btn-ghost btn-sm" onClick={() => on('')} aria-label="Remove picture"><X size={14} /></button>}
+      </div>)
     if (f.t === 'bool') return <button type="button" className={`toggle ${val ? 'on' : ''}`} role="switch" aria-checked={!!val} aria-label={f.k} onClick={() => on(!val)} />
     if (f.t === 'select') return <select className="input" aria-label={f.k} value={val ?? ''} onChange={(e) => on(e.target.value)}>{f.opts!.map((o) => <option key={o}>{o}</option>)}</select>
     if (f.t === 'restaurant') return <select className="input" aria-label={f.k} value={val ?? ''} onChange={(e) => on(e.target.value)}><option value="">Choose…</option>{restaurants.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>

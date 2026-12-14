@@ -42,10 +42,12 @@ export function Orders({ onNewCount }: { onNewCount: (n: number) => void }) {
 
   useEffect(() => {
     fetchAll()
-    sb.from('riders').select('id, full_name, phone, joined_at, revoked_at').eq('restaurant_id', r.id).then(({ data }) => setRiders(data ?? []))
+    const loadRiders = () => sb.from('riders').select('id, full_name, phone, joined_at, revoked_at').eq('restaurant_id', r.id).then(({ data }) => setRiders(data ?? []))
+    loadRiders()
     // Realtime: every change to our orders. On (re)subscribe we refetch everything, so nothing is lost while offline.
     const ch = sb.channel(`orders-${r.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${r.id}` }, (p) => fetchOne((p.new as any).id ?? (p.old as any).id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'riders', filter: `restaurant_id=eq.${r.id}` }, () => { loadRiders() })
       .subscribe((status) => { if (status === 'SUBSCRIBED') fetchAll() })
     const resync = () => fetchAll()
     addEventListener('online', resync)

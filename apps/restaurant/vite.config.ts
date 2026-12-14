@@ -11,6 +11,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), noCrossorigin()], resolve: { dedupe: ['react', 'react-dom'] },
     define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.1.0') },
     server: { port: 5174 },
+    worker: { format: 'es' },
     build: { outDir: 'dist', chunkSizeWarningLimit: 1500 },
     ...(env.VITE_SUPABASE_URL ? {} : {}),
   }

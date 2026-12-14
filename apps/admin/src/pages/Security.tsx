@@ -33,7 +33,9 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
     setErr('')
     const { data: aal, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel()
     if (error) { setErr(authErr(error)); return }
-    if (aal.currentLevel === 'aal2') { setStage('ok'); return }
+    // A passkey is already two factors (the device + Face ID / Touch ID / PIN): no authenticator code needed.
+    const viaPasskey = (aal.currentAuthenticationMethods ?? []).some((m: any) => /passkey|webauthn/i.test(String(m?.method ?? m)))
+    if (aal.currentLevel === 'aal2' || viaPasskey) { setStage('ok'); return }
     const { data: f } = await sb.auth.mfa.listFactors()
     const verified = f?.totp?.[0]
     if (verified) { setFactorId(verified.id); setStage('challenge'); return }
@@ -100,7 +102,7 @@ export function Security() {
     const { data, error } = await sb.auth.registerPasskey()
     setBusy(false)
     if (error) { setErr(authErr(error)); return }
-    setMsg(`Passkey added${data?.friendly_name ? ` (${data.friendly_name})` : ''}. Next time, tap "Sign in with passkey".`); load()
+    setMsg(`Passkey added${data?.friendly_name ? ` (${data.friendly_name})` : ''}. Next time, tap "Sign in with passkey" — no code needed.`); load()
   }
   const remove = async (id: string) => {
     if (!confirm('Remove this passkey? You can still sign in with your password.')) return
@@ -115,7 +117,7 @@ export function Security() {
     {err && <div className="err" role="alert" style={{ marginBottom: 14 }}><CircleAlert size={16} aria-hidden />{err}</div>}
     <div className="card" style={{ padding: 22, marginBottom: 18 }}>
       <h3 style={{ marginTop: 0, display: 'flex', gap: 8, alignItems: 'center' }}><KeyRound size={18} aria-hidden /> Passkeys</h3>
-      <p className="muted" style={{ marginTop: 0 }}>Sign in with Touch ID, Face ID or your phone instead of typing the password. Your authenticator code is still asked after.</p>
+      <p className="muted" style={{ marginTop: 0 }}>Sign in with Touch ID, Face ID or your phone instead of the password — no authenticator code needed.</p>
       {keys.length === 0 ? <p className="muted">No passkeys yet.</p> : keys.map((k) => (
         <div key={k.id} className="row" style={{ padding: '10px 0', borderTop: '1px solid var(--line)' }}>
           <div><b>{k.friendly_name || 'Passkey'}</b><div className="muted" style={{ fontSize: 13 }}>Added {date(k.created_at)} · Last used {date(k.last_used_at)}</div></div>

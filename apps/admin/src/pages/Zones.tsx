@@ -5,7 +5,7 @@ maplibregl.setWorkerUrl(workerUrl)
 import { CircleAlert, Plus } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Head } from '../App'
-import { errorText, sb } from '../lib/sb'
+import { errorText, sb, useLive } from '../lib/sb'
 
 /** Zones and areas on an OpenStreetMap basemap. Click the map to drop a new area pin. */
 export function Zones() {
@@ -23,6 +23,7 @@ export function Zones() {
     else { const { data } = await sb.from('areas').select('id, name, zone_id, sort'); setAreas(data ?? []) }
   }, [])
   useEffect(() => { load() }, [load])
+  useLive(['zones', 'areas'], load)
 
   useEffect(() => {
     if (!el.current || map.current) return

@@ -2,7 +2,7 @@ import { formatRs, pkDate } from '@eon/shared'
 import { CircleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Head } from '../App'
-import { errorText, rpc, sb } from '../lib/sb'
+import { errorText, rpc, sb, useLive } from '../lib/sb'
 
 export function Complaints() {
   const [list, setList] = useState<any[]>([]), [open, setOpen] = useState<string | null>(null), [err, setErr] = useState('')
@@ -14,6 +14,7 @@ export function Complaints() {
     q.then(({ data }) => setList(data ?? []))
   }, [st])
   useEffect(() => { load() }, [load])
+  useLive(['complaints'], load)
   return (
     <div>
       <Head title="Complaints"><div className="seg"><button className={st === 'open' ? 'on' : ''} onClick={() => setSt('open')}>Open</button><button className={st === 'all' ? 'on' : ''} onClick={() => setSt('all')}>All</button></div></Head>
