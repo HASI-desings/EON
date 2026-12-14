@@ -6,7 +6,9 @@
 -- ── identity helpers (security definer so RLS policies can call them) ──
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from profiles where id = auth.uid() and role = 'admin')
+  -- Admin powers only for sessions that passed the authenticator code (aal2).
+  select coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+     and exists (select 1 from profiles where id = auth.uid() and role = 'admin')
 $$;
 
 create or replace function public.is_staff_of(p_restaurant uuid, p_roles public.staff_role[] default null) returns boolean

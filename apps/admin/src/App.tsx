@@ -1,5 +1,5 @@
 import { Aurora, OrbitMark, ShinyText, SplitText } from '@eon/ui/web'
-import { BadgePercent, Download, ChefHat, CircleAlert, FileClock, Gauge, Image, Map, MessageSquareWarning, Settings2, Store, Tags, LogOut } from 'lucide-react'
+import { BadgePercent, Download, ChefHat, CircleAlert, FileClock, Gauge, Image, Map, MessageSquareWarning, Settings2, Store, Tags, LogOut, Fingerprint, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { errorText, rpc, sb, useSession } from './lib/sb'
 import { Dashboard } from './pages/Dashboard'
@@ -8,6 +8,7 @@ import { Complaints } from './pages/Complaints'
 import { Zones } from './pages/Zones'
 import { Crud } from './pages/Crud'
 import { Apps } from './pages/Apps'
+import { MfaGate, Security, authErr } from './pages/Security'
 
 const PAGES = [
   { id: 'dash', label: 'Dashboard', icon: Gauge, el: () => <Dashboard /> },
@@ -30,16 +31,23 @@ const PAGES = [
     { k: 'delivery_max_fee', t: 'number' }, { k: 'commission_own_delivery_pct', t: 'number' }, { k: 'commission_marketplace_pct', t: 'number' },
     { k: 'featured_slot_fee_monthly', t: 'number' }, { k: 'global_min_order', t: 'number' }]} /> },
   { id: 'apps', label: 'Download app', icon: Download, el: () => <Apps /> },
+  { id: 'sec', label: 'Security', icon: ShieldCheck, el: () => <Security /> },
   { id: 'audit', label: 'Audit log', icon: FileClock, el: () => <Crud table="audit_log" title="Audit log" order="created_at" readonly fields={[{ k: 'created_at', t: 'datetime' }, { k: 'action', t: 'text' }, { k: 'entity', t: 'text' }, { k: 'entity_id', t: 'text' }, { k: 'details', t: 'json' }]} /> },
 ] as const
 
 export function App() {
   const session = useSession()
+  if (session === undefined) return null
+  if (!session) return <Login />
+  return <MfaGate key={session.user.id}><Shell /></MfaGate>
+}
+
+function Shell() {
+  const session = useSession()
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null)
   const [page, setPage] = useState<string>('dash')
   useEffect(() => { if (session) rpc<boolean>('is_admin').then(setIsAdmin).catch(() => setIsAdmin(false)); else setIsAdmin(null) }, [session])
-  if (session === undefined) return null
-  if (!session) return <Login />
+  if (!session) return null
   if (isAdmin === false) return <div className="login"><div className="card" style={{ padding: 28 }}><h2>Admins only</h2><p className="muted">This account is not an EON admin.</p><button className="btn btn-ghost" onClick={() => sb.auth.signOut()}>Sign out</button></div></div>
   if (isAdmin === null) return null
   const P = PAGES.find((p) => p.id === page)!.el
@@ -56,17 +64,24 @@ export function App() {
 }
 
 function Login() {
-  const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState('')
+  const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const passkey = async () => {
+    setErr(''); setBusy(true)
+    const { error } = await sb.auth.signInWithPasskey()
+    setBusy(false); if (error) setErr(authErr(error))
+  }
   return (
     <div className="login"><Aurora />
-      <form className="card" style={{ padding: 30, width: 400, position: 'relative' }} onSubmit={async (e) => { e.preventDefault(); setErr(''); const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) setErr(errorText(error)) }}>
+      {/* method=post + name/autocomplete attributes let Safari, Chrome and iCloud Keychain offer to save the password */}
+      <form className="card" method="post" action="#" style={{ padding: 30, width: 400, position: 'relative' }} onSubmit={async (e) => { e.preventDefault(); setErr(''); setBusy(true); const { error } = await sb.auth.signInWithPassword({ email, password: pw }); setBusy(false); if (error) setErr(errorText(error)) }}>
         <OrbitMark size={44} />
         <h1 style={{ margin: '14px 0 4px', letterSpacing: '-.02em' }}><SplitText text="EON " /><ShinyText>Control</ShinyText></h1>
         <p className="muted" style={{ marginTop: 0 }}>Restaurants, fees and Food Finder for Narowal, Shakargarh & Zafarwal.</p>
-        <label className="label" htmlFor="em">Email</label><input id="em" className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <label className="label" htmlFor="pw" style={{ marginTop: 12 }}>Password</label><input id="pw" className="input" type="password" required value={pw} onChange={(e) => setPw(e.target.value)} />
+        <label className="label" htmlFor="em">Email</label><input id="em" name="email" className="input" type="email" autoComplete="username webauthn" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <label className="label" htmlFor="pw" style={{ marginTop: 12 }}>Password</label><input id="pw" name="password" className="input" type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} />
         {err && <div className="err" role="alert" style={{ marginTop: 12 }}><CircleAlert size={16} aria-hidden />{err}</div>}
-        <button className="btn btn-primary" style={{ width: '100%', marginTop: 18 }}>Sign in</button>
+        <button className="btn btn-primary" style={{ width: '100%', marginTop: 18 }} disabled={busy}>Sign in</button>
+        <button type="button" className="btn btn-ghost" style={{ width: '100%', marginTop: 10 }} onClick={passkey} disabled={busy}><Fingerprint size={18} aria-hidden /> Sign in with passkey</button>
       </form>
     </div>
   )
