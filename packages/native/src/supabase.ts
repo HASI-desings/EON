@@ -31,9 +31,21 @@ export function makeClient(storageKey: string) {
   function useSession() {
     const [session, setSession] = useState<Session | null | undefined>(undefined)
     useEffect(() => {
-      sb.auth.getSession().then(({ data }) => setSession(data.session))
-      const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s))
-      return () => data.subscription.unsubscribe()
+      let known = false
+      const set = (s: Session | null) => { known = true; setSession(s) }
+      sb.auth.getSession().then(({ data }) => set(data.session)).catch(() => {})
+      const { data } = sb.auth.onAuthStateChange((_e, s) => set(s))
+      // getSession() renews an expired token over the network before it answers, which can hold the
+      // splash screen for many seconds on slow mobile data. After 1.2 s, open with the saved session
+      // instead; the renewal carries on in the background and onAuthStateChange updates it.
+      const t = setTimeout(() => {
+        if (known) return
+        AsyncStorage.getItem(storageKey).then((raw) => {
+          if (known) return
+          try { const j = raw ? JSON.parse(raw) : null; setSession(j?.access_token && j?.user ? (j as Session) : null) } catch { setSession(null) }
+        }).catch(() => { if (!known) setSession(null) })
+      }, 1200)
+      return () => { clearTimeout(t); data.subscription.unsubscribe() }
     }, [])
     return session
   }
