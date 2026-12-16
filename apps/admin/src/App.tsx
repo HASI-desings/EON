@@ -33,7 +33,7 @@ const PAGES = [
     { k: 'delivery_max_fee', t: 'number' }, { k: 'commission_own_delivery_pct', t: 'number' }, { k: 'commission_marketplace_pct', t: 'number' },
     { k: 'featured_slot_fee_monthly', t: 'number' }, { k: 'global_min_order', t: 'number' }]} /> },
   { id: 'apps', label: 'Download app', icon: Download, el: () => <Apps /> },
-  { id: 'sec', label: 'Security', icon: ShieldCheck, el: () => <Security /> },
+  { id: 'sec', label: 'Settings', icon: ShieldCheck, el: () => <Security /> },
   { id: 'audit', label: 'Audit log', icon: FileClock, el: () => <Crud table="audit_log" title="Audit log" order="created_at" readonly fields={[{ k: 'created_at', t: 'datetime' }, { k: 'action', t: 'text' }, { k: 'entity', t: 'text' }, { k: 'entity_id', t: 'text' }, { k: 'details', t: 'json' }]} /> },
 ] as const
 

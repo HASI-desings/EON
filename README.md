@@ -18,7 +18,7 @@ apps/customer     Expo Router app for customers (Android APK)
 apps/rider        Expo Router app for riders (Android APK)
 apps/restaurant   Electron + Vite dashboard (macOS DMG, Windows EXE)
 apps/admin        Vite web admin panel
-apps/download     Public download page (customer APK only)
+(download site)    Separate repo HASI-desings/eon-download → https://eon-download.vercel.app
 packages/shared   Business logic: pricing, order state machine, Food Finder, i18n, schemas (unit-tested)
 packages/ui       Design tokens + web effects (SplitText, Aurora, Magnet, SpotlightCard, CountUp…)
 packages/native   React Native UI kit + Reanimated effects, Supabase client, i18n/RTL, live map

@@ -12,8 +12,7 @@
       "package": "pk.eon.rider",
       "versionCode": 1,
       "adaptiveIcon": { "foregroundImage": "../../assets/brand/adaptive-foreground.png", "backgroundColor": "#1F1A17" },
-      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "CAMERA", "POST_NOTIFICATIONS"],
-      "edgeToEdgeEnabled": true
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "CAMERA", "POST_NOTIFICATIONS"]
     },
     "web": { "favicon": "../../assets/brand/favicon.png", "output": "single", "bundler": "metro" },
     "plugins": [

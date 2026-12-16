@@ -17,7 +17,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Typecheck
         run: |
-          for p in packages/shared packages/ui apps/restaurant apps/admin apps/download apps/customer apps/rider; do
+          for p in packages/shared packages/ui apps/restaurant apps/admin apps/customer apps/rider; do
             echo "::group::$p"; (cd $p && npx tsc --noEmit -p .); echo "::endgroup::"
           done
       - name: Unit tests

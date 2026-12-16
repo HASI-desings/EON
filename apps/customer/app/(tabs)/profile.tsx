@@ -1,10 +1,11 @@
 import { Btn, Card, Chip, CountUp, FadeIn, Input, PressableScale, ShinyText, SplitText, Txt, colors, useI18n } from '@eon/native'
-import { formatRs, localPhone } from '@eon/shared'
+import { DOWNLOAD_SITE, formatRs, localPhone } from '@eon/shared'
 import * as Clipboard from 'expo-clipboard'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { Bell, ChevronRight, CircleHelp, Gift, Heart, LogOut, MapPin } from 'lucide-react-native'
+import Constants from 'expo-constants'
+import { Bell, ChevronRight, CircleHelp, Gift, Heart, LogOut, MapPin, ShieldCheck, Trash2 } from 'lucide-react-native'
 import { useCallback, useState } from 'react'
-import { Alert, ScrollView, Share, View } from 'react-native'
+import { Alert, Linking, ScrollView, Share, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { errText, rpc, sb, getMe } from '../../src/sb'
 
@@ -14,6 +15,21 @@ export default function Profile() {
   useFocusEffect(useCallback(() => {
     getMe().then(({ data }) => data.user && sb.from('profiles').select('*').eq('id', data.user.id).single().then(({ data: x }) => { setP(x); setName(x?.full_name ?? '') }))
   }, []))
+  const [deleting, setDeleting] = useState(false)
+  // App Store 5.1.1(v): people who can create an account must be able to delete it from inside the app.
+  const deleteAccount = () => Alert.alert(t('deleteTitle'), t('deleteBody'), [
+    { text: t('cancel'), style: 'cancel' },
+    { text: t('deleteConfirm'), style: 'destructive', onPress: async () => {
+      setDeleting(true)
+      try {
+        await rpc('delete_my_account', {})
+        await sb.auth.signOut({ scope: 'local' }).catch(() => {})
+        Alert.alert(t('deleted'))
+      } catch (e) {
+        Alert.alert(/active_order/.test(String((e as Error)?.message ?? e)) ? t('deleteActive') : errText(e))
+      } finally { setDeleting(false) }
+    } },
+  ])
   const Row = ({ icon: Icon, label, onPress }: any) => (
     <PressableScale onPress={onPress} accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 }}>
       <View style={{ backgroundColor: colors.saffronTint, borderRadius: 12, padding: 8 }}><Icon size={20} color={colors.saffronDeep} /></View>
@@ -48,6 +64,7 @@ export default function Profile() {
           <Row icon={Bell} label={t('inbox')} onPress={() => router.push('/inbox')} />
           <Row icon={Heart} label={t('favorites')} onPress={() => router.push('/favorites')} />
           <Row icon={CircleHelp} label={t('faq')} onPress={() => setFaq(!faq)} />
+          <Row icon={ShieldCheck} label={t('privacy')} onPress={() => Linking.openURL(`${DOWNLOAD_SITE}/privacy`)} />
           {faq && <View style={{ gap: 8, paddingBottom: 10 }}>
             <Txt size={14}><Txt weight="bold" size={14}>How do I pay? </Txt>Cash on delivery to the rider.</Txt>
             <Txt size={14}><Txt weight="bold" size={14}>Where does EON deliver? </Txt>Narowal, Shakargarh and Zafarwal.</Txt>
@@ -59,7 +76,8 @@ export default function Profile() {
           <View style={{ flexDirection: 'row', gap: 8 }}><Chip label="English" on={locale === 'en'} onPress={() => setLocale('en')} /><Chip label="اردو" on={locale === 'ur'} onPress={() => setLocale('ur')} /></View>
         </Card>
         <Btn kind="danger" label={t('logout')} icon={<LogOut size={18} color="#8E1B1F" />} onPress={() => sb.auth.signOut()} />
-        <Txt size={12} color={colors.inkSoft} center>EON v0.1.0</Txt>
+        <Btn kind="ghost" label={t('deleteAccount')} loading={deleting} icon={<Trash2 size={18} color={colors.inkSoft} />} onPress={deleteAccount} />
+        <Txt size={12} color={colors.inkSoft} center>EON v{Constants.expoConfig?.version ?? '1.0.0'}</Txt>
       </ScrollView>
     </SafeAreaView>
   )

@@ -1,7 +1,7 @@
 name: Release
 # Builds every deliverable and publishes one GitHub Release:
-#   EON-Customer.apk · EON-Rider.apk · EON-Restaurant-mac.dmg · EON-Restaurant-Setup.exe · web zips
-# and deploys the public download page (+ admin panel at /admin) to the gh-pages branch.
+#   EON-Customer.apk · EON-Rider.apk · EON-Customer-iOS.ipa · EON-Restaurant-mac.dmg · EON-Restaurant-Setup.exe · web zips
+# The public download site lives in HASI-desings/eon-download and links to the latest release.
 on:
   workflow_dispatch:
   push:
@@ -12,6 +12,7 @@ permissions: { contents: write }
 env:
   SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
   SUPABASE_URL_SECRET: ${{ secrets.SUPABASE_URL }}
+  GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
 
 jobs:
   android:
@@ -35,6 +36,8 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - run: pnpm install --frozen-lockfile
       - run: scripts/ci-client-env.sh --require
+      - name: Check Google Maps key
+        run: '[ -n "$GOOGLE_MAPS_API_KEY" ] || { echo "::error title=Maps key missing::Add repo secret GOOGLE_MAPS_API_KEY"; exit 1; }'
       - name: Expo prebuild (generate native Android project)
         working-directory: apps/${{ matrix.app }}
         run: npx expo prebuild -p android --no-install --clean
@@ -78,6 +81,41 @@ jobs:
           path: 'out/${{ matrix.out }}'
           if-no-files-found: error
 
+  ios:
+    name: iPhone app (customer, unsigned IPA for sideloading)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/ci-client-env.sh --require
+      - name: Use newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"; xcodebuild -version
+      - name: Expo prebuild (generate native iOS project + pods)
+        working-directory: apps/customer
+        env: { EON_SIDELOAD: '1' }
+        run: npx expo prebuild -p ios --clean
+      - name: Build (Release, no signing)
+        working-directory: apps/customer/ios
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build -quiet \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" COMPILER_INDEX_STORE_ENABLE=NO
+      - name: Package IPA
+        run: |
+          mkdir -p out Payload
+          cp -R apps/customer/ios/build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry out/EON-Customer-iOS.ipa Payload
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: ipa-customer, path: out/EON-Customer-iOS.ipa, if-no-files-found: error }
+
   desktop:
     name: Restaurant desktop (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -114,7 +152,7 @@ jobs:
           if-no-files-found: error
 
   web:
-    name: Web builds + download page
+    name: Web builds
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -126,7 +164,6 @@ jobs:
       - run: |
           pnpm --filter @eon/admin build
           pnpm --filter @eon/restaurant build:web
-          pnpm --filter @eon/download build
           mkdir -p out
           (cd apps/admin/dist && zip -qr ../../../out/eon-admin-web.zip .)
           (cd apps/restaurant/dist && zip -qr ../../../out/eon-restaurant-web.zip .)
@@ -135,7 +172,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [android, desktop, web]   # only runs when EVERY build succeeded
+    needs: [android, ios, desktop, web]   # only runs when EVERY build succeeded
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -148,7 +185,7 @@ jobs:
           ls -la dist
           [ -n "$(ls dist 2>/dev/null)" ] || { echo "::error::no build artifacts"; exit 1; }
           TAG="v0.1.${{ github.run_number }}"
-          PAGES="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          SITE="https://eon-download.vercel.app"
           cat > notes.md <<NOTES
           ## EON ${TAG}
 
@@ -156,15 +193,17 @@ jobs:
           |---|---|
           | **EON-Customer.apk** | Customers — Android 7+ |
           | **EON-Rider.apk** | Riders — Android 7+ (join with your restaurant's code/QR) |
+          | **EON-Customer-iOS.ipa** | Customers — iPhone, iOS 16+ (sideload with Sideloadly / AltStore) |
           | **EON-Restaurant-mac.dmg** | Restaurants — macOS (Intel + Apple Silicon) |
           | **EON-Restaurant-Setup.exe** | Restaurants — Windows 10/11 |
           | eon-admin-web.zip / eon-restaurant-web.zip | Static web builds |
 
-          Customer download page: ${PAGES} · Admin panel: ${PAGES}admin/
+          Download site: ${SITE} · Admin panel: https://eon-lac.vercel.app
 
           **First open on macOS:** the app isn't notarized yet — right-click → Open → Open.
           **Windows:** SmartScreen may warn (unsigned) — More info → Run anyway.
           **Android:** allow "Install unknown apps" for your browser when asked.
+          **iPhone:** the IPA is unsigned — Sideloadly/AltStore signs it with your own Apple ID (free IDs: re-sign every 7 days).
 
           Built from ${{ github.sha }}.
           NOTES

@@ -1,5 +1,5 @@
 import { Aurora, OrbitMark } from '@eon/ui/web'
-import { CircleAlert, Fingerprint, KeyRound, ShieldCheck, Smartphone, Trash2 } from 'lucide-react'
+import { Bike, CircleAlert, Eye, EyeOff, Fingerprint, KeyRound, ShieldCheck, Smartphone, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Head } from '../App'
 import { errorText, sb } from '../lib/sb'
@@ -112,9 +112,10 @@ export function Security() {
   const date = (s?: string) => s ? new Date(s).toLocaleString() : '—'
 
   return (<>
-    <Head title="Security"><button className="btn btn-primary" onClick={add} disabled={busy}><Fingerprint size={18} aria-hidden />{busy ? 'Waiting for device…' : 'Add passkey'}</button></Head>
+    <Head title="Settings"><button className="btn btn-primary" onClick={add} disabled={busy}><Fingerprint size={18} aria-hidden />{busy ? 'Waiting for device…' : 'Add passkey'}</button></Head>
     {msg && <div className="card" style={{ padding: 14, marginBottom: 14, color: '#15803D' }}>{msg}</div>}
     {err && <div className="err" role="alert" style={{ marginBottom: 14 }}><CircleAlert size={16} aria-hidden />{err}</div>}
+    <RiderPassword />
     <div className="card" style={{ padding: 22, marginBottom: 18 }}>
       <h3 style={{ marginTop: 0, display: 'flex', gap: 8, alignItems: 'center' }}><KeyRound size={18} aria-hidden /> Passkeys</h3>
       <p className="muted" style={{ marginTop: 0 }}>Sign in with Touch ID, Face ID or your phone instead of the password — no authenticator code needed.</p>
@@ -130,4 +131,71 @@ export function Security() {
       {apps.map((a) => <div key={a.id} className="row" style={{ padding: '10px 0', borderTop: '1px solid var(--line)' }}><ShieldCheck size={18} color="#15803D" aria-hidden /><b>{a.friendly_name || 'Authenticator'}</b><span className="muted" style={{ fontSize: 13 }}>since {date(a.created_at)}</span></div>)}
     </div>
   </>)
+}
+
+const DOWNLOAD_SITE = 'https://eon-download.vercel.app'
+
+/**
+ * Rider app download password. Only a bcrypt hash is stored (private table, no API read access).
+ * The public download site checks it through the `rider-download` edge function, which locks a
+ * device out for 15 minutes after 5 wrong tries.
+ */
+function RiderPassword() {
+  const [st, setSt] = useState<{ set: boolean; updated_at?: string } | null>(null)
+  const [pw, setPw] = useState(''), [pw2, setPw2] = useState(''), [show, setShow] = useState(false)
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [err, setErr] = useState('')
+  const load = useCallback(async () => {
+    const { data, error } = await sb.rpc('rider_download_password_status')
+    if (error) setErr(errorText(error)); else setSt(data as any)
+  }, [])
+  useEffect(() => { load() }, [load])
+  const problem = !pw ? '' : pw.length < 6 ? 'At least 6 characters.' : pw.length > 72 ? 'At most 72 characters.' : pw2 && pw !== pw2 ? 'The two passwords don’t match.' : ''
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(''); setMsg('')
+    if (problem || pw !== pw2) { setErr(problem || 'Type the same password twice.'); return }
+    setBusy(true)
+    const { error } = await sb.rpc('set_rider_download_password', { p_password: pw })
+    setBusy(false)
+    if (error) { setErr(/password_too_short/.test(error.message) ? 'At least 6 characters.' : errorText(error)); return }
+    setPw(''); setPw2(''); setMsg('Saved. Riders need this new password to download the app — the old one stops working now.'); load()
+  }
+  const clear = async () => {
+    if (!confirm('Turn off rider downloads? Nobody can download the rider app until you set a new password.')) return
+    const { error } = await sb.rpc('clear_rider_download_password')
+    if (error) setErr(errorText(error)); else { setMsg('Rider downloads are off.'); load() }
+  }
+  return (
+    <form className="card" onSubmit={save} style={{ padding: 22, marginBottom: 18 }}>
+      <h3 style={{ marginTop: 0, display: 'flex', gap: 8, alignItems: 'center' }}><Bike size={18} aria-hidden /> Rider app password</h3>
+      <p className="muted" style={{ marginTop: 0 }}>
+        Riders type this on <a href={DOWNLOAD_SITE} target="_blank" rel="noreferrer">{DOWNLOAD_SITE.replace('https://', '')}</a> to download the rider app.
+        Share it only with your riders. Changing it locks out the old one instantly.
+      </p>
+      <div className="row" style={{ marginBottom: 14, gap: 8 }}>
+        {st == null ? <span className="muted">Checking…</span> : st.set
+          ? <><span className="chip" style={{ background: 'var(--green-tint)', color: '#15803D' }}>Active</span><span className="muted" style={{ fontSize: 13 }}>Last changed {new Date(st.updated_at!).toLocaleString()}</span></>
+          : <><span className="chip" style={{ background: '#FEE2E2', color: '#991B1B' }}>Not set</span><span className="muted" style={{ fontSize: 13 }}>Rider downloads are locked until you set one.</span></>}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+        <div>
+          <label className="label" htmlFor="rpw">{st?.set ? 'New password' : 'Password'}</label>
+          <div style={{ position: 'relative' }}>
+            <input id="rpw" className="input" type={show ? 'text' : 'password'} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} maxLength={72} style={{ paddingRight: 44 }} />
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} style={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', padding: 6 }}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+          </div>
+        </div>
+        <div>
+          <label className="label" htmlFor="rpw2">Type it again</label>
+          <input id="rpw2" className="input" type={show ? 'text' : 'password'} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} maxLength={72} />
+        </div>
+      </div>
+      {problem && <div className="muted" style={{ color: '#B45309', fontSize: 13, marginTop: 8 }}>{problem}</div>}
+      {err && <div className="err" role="alert" style={{ marginTop: 12 }}><CircleAlert size={16} aria-hidden />{err}</div>}
+      {msg && <div style={{ marginTop: 12, color: '#15803D' }} role="status">{msg}</div>}
+      <div className="row" style={{ marginTop: 16, gap: 10 }}>
+        <button className="btn btn-primary" disabled={busy || !pw || !pw2 || !!problem}><KeyRound size={18} aria-hidden />{busy ? 'Saving…' : st?.set ? 'Change password' : 'Set password'}</button>
+        {st?.set && <button type="button" className="btn btn-ghost" onClick={clear}>Turn off downloads</button>}
+      </div>
+    </form>
+  )
 }

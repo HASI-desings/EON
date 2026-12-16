@@ -1,66 +1,170 @@
 import { colors } from '@eon/ui'
-import { useEffect, useMemo, useRef } from 'react'
-import { View } from 'react-native'
-import { WebView as RNWebView } from 'react-native-webview'
-const WebView = RNWebView as any
+import Constants from 'expo-constants'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native'
+import MapView, { Marker, Polyline, PROVIDER_DEFAULT, PROVIDER_GOOGLE } from 'react-native-maps'
 
 type P = { lat: number; lng: number }
-/**
- * Live map without a Google Maps API key: Leaflet + CARTO/OpenStreetMap tiles inside a WebView.
- * Draws the road route in EON orange from the rider (or the restaurant before pickup) to the customer,
- * re-routing as the rider moves. Markers update in place (postMessage) so the rider glides.
- * If the free OSRM router is unreachable, a dashed straight line is shown instead.
- */
-export function LiveMap({ restaurant, customer, rider, height = 260 }: { restaurant?: P | null; customer?: P | null; rider?: P | null; height?: number }) {
-  const ref = useRef<any>(null)
-  const html = useMemo(() => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>
-html,body,#m{margin:0;height:100%;background:${colors.canvas}}
-.pin{border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-.rider{position:relative;width:26px;height:26px}
-.rider .dot{position:absolute;inset:0;border-radius:50%;background:${colors.saffron};border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35)}
-.rider .pulse{position:absolute;inset:-10px;border-radius:50%;background:${colors.saffron};opacity:.25;animation:p 1.8s ease-out infinite}
-@keyframes p{0%{transform:scale(.4);opacity:.45}100%{transform:scale(1.4);opacity:0}}
-.leaflet-control-attribution{font-size:9px}
-</style></head>
-<body><div id="m"></div><script>
-var m=L.map('m',{zoomControl:false,attributionControl:true}).setView([32.1014,74.873],14);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(m);
-function pin(c,s){return L.divIcon({className:'',html:'<div class="pin" style="width:'+s+'px;height:'+s+'px;background:'+c+'"></div>',iconSize:[s,s],iconAnchor:[s/2,s/2]})}
-var riderIcon=L.divIcon({className:'',html:'<div class="rider"><div class="pulse"></div><div class="dot"></div></div>',iconSize:[26,26],iconAnchor:[13,13]});
-var mk={},casing=null,line=null,lastFrom=null,lastAt=0,fitted=false;
-function set(k,p,icon){if(!p)return;if(mk[k]){mk[k].setLatLng([p.lat,p.lng]);}else{mk[k]=L.marker([p.lat,p.lng],{icon:icon,zIndexOffset:k==='d'?1000:0}).addTo(m);}}
-function dist(a,b){var R=6371000,x=(b.lng-a.lng)*Math.PI/180*Math.cos((a.lat+b.lat)*Math.PI/360),y=(b.lat-a.lat)*Math.PI/180;return Math.sqrt(x*x+y*y)*R}
-function draw(pts,dashed){
-  if(casing){m.removeLayer(casing);m.removeLayer(line)}
-  casing=L.polyline(pts,{color:'#ffffff',weight:9,opacity:.95,lineCap:'round',lineJoin:'round'}).addTo(m);
-  line=L.polyline(pts,{color:'${colors.saffron}',weight:5,opacity:1,lineCap:'round',lineJoin:'round',dashArray:dashed?'2 10':null}).addTo(m);
-  if(!fitted){m.fitBounds(L.latLngBounds(pts).pad(0.25));fitted=true}
+type C = { latitude: number; longitude: number }
+
+/** Google Maps key baked in at build time (GitHub secret GOOGLE_MAPS_API_KEY → app.config.js → extra). */
+const KEY: string = (Constants.expoConfig?.extra as any)?.mapsKey ?? ''
+const toC = (p: P): C => ({ latitude: p.lat, longitude: p.lng })
+const NAROWAL: C = { latitude: 32.1014, longitude: 74.873 }
+
+function metres(a: P, b: P) {
+  const x = ((b.lng - a.lng) * Math.PI) / 180 * Math.cos(((a.lat + b.lat) * Math.PI) / 360)
+  const y = ((b.lat - a.lat) * Math.PI) / 180
+  return Math.sqrt(x * x + y * y) * 6371000
 }
-function route(a,b){
-  var now=Date.now();
-  if(lastFrom&&dist(lastFrom,a)<60&&now-lastAt<45000)return; // only re-route when the rider really moved
-  lastFrom=a;lastAt=now;
-  draw([[a.lat,a.lng],[b.lat,b.lng]],true);
-  fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview=full&geometries=geojson')
-    .then(function(r){return r.json()}).then(function(j){
-      if(j&&j.routes&&j.routes[0]){draw(j.routes[0].geometry.coordinates.map(function(c){return [c[1],c[0]]}),false)}
-    }).catch(function(){});
+
+/** Google encoded-polyline → coordinates. */
+function decode(s: string): C[] {
+  const out: C[] = []
+  let i = 0, lat = 0, lng = 0
+  while (i < s.length) {
+    for (const k of [0, 1]) {
+      let shift = 0, res = 0, b: number
+      do { b = s.charCodeAt(i++) - 63; res |= (b & 0x1f) << shift; shift += 5 } while (b >= 0x20)
+      const d = res & 1 ? ~(res >> 1) : res >> 1
+      if (k === 0) lat += d; else lng += d
+    }
+    out.push({ latitude: lat / 1e5, longitude: lng / 1e5 })
+  }
+  return out
 }
-function upd(d){
-  set('r',d.restaurant,pin('${colors.ink}',18));set('c',d.customer,pin('${colors.green}',20));set('d',d.rider,riderIcon);
-  var from=d.rider||d.restaurant;
-  if(from&&d.customer){route(from,d.customer)}
-  else{var pts=Object.values(mk).map(function(x){return x.getLatLng()});if(pts.length>1&&!fitted){m.fitBounds(L.latLngBounds(pts).pad(0.3));fitted=true}else if(pts.length==1)m.setView(pts[0],15);}
-  if(d.rider&&fitted&&!m.getBounds().pad(-0.1).contains([d.rider.lat,d.rider.lng]))m.panTo([d.rider.lat,d.rider.lng]);
+
+/** Road route: Google Routes API (with our key) → free OSRM → null (caller draws a dashed straight line). */
+async function fetchRoute(a: P, b: P, signal: AbortSignal): Promise<C[] | null> {
+  if (KEY) {
+    try {
+      const r = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+        method: 'POST', signal,
+        headers: {
+          'Content-Type': 'application/json', 'X-Goog-Api-Key': KEY, 'X-Goog-FieldMask': 'routes.polyline.encodedPolyline',
+          ...(Platform.OS === 'android' ? { 'X-Android-Package': Constants.expoConfig?.android?.package ?? '' } : { 'X-Ios-Bundle-Identifier': Constants.expoConfig?.ios?.bundleIdentifier ?? '' }),
+        },
+        body: JSON.stringify({
+          origin: { location: { latLng: { latitude: a.lat, longitude: a.lng } } },
+          destination: { location: { latLng: { latitude: b.lat, longitude: b.lng } } },
+          travelMode: 'TWO_WHEELER', routingPreference: 'TRAFFIC_UNAWARE',
+        }),
+      })
+      const j = await r.json()
+      const enc = j?.routes?.[0]?.polyline?.encodedPolyline
+      if (enc) return decode(enc)
+    } catch (e) { if ((e as Error)?.name === 'AbortError') return null }
+  }
+  try {
+    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`, { signal })
+    const j = await r.json()
+    const pts = j?.routes?.[0]?.geometry?.coordinates as [number, number][] | undefined
+    if (pts?.length) return pts.map(([lng, lat]) => ({ latitude: lat, longitude: lng }))
+  } catch {}
+  return null
 }
-document.addEventListener('message',function(e){upd(JSON.parse(e.data))});window.addEventListener('message',function(e){upd(JSON.parse(e.data))});
-</script></body></html>`, [])
-  useEffect(() => { ref.current?.postMessage(JSON.stringify({ restaurant, customer, rider })) }, [restaurant, customer, rider])
+
+/** Calm, warm map: hide POI/transit clutter so the route and pins carry the screen (Android / Google). */
+const STYLE = [
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+  { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { featureType: 'landscape', stylers: [{ color: '#FBF4EC' }] },
+  { featureType: 'water', stylers: [{ color: '#CFE3F2' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#FFE2C7' }] },
+  { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#FFFFFF' }] },
+]
+
+function Pin({ color, size }: { color: string; size: number }) {
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, borderWidth: 3, borderColor: '#fff', ...shadow }} />
+}
+
+function RiderDot() {
+  const v = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: true }))
+    loop.start(); return () => loop.stop()
+  }, [v])
   return (
-    <View style={{ height, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.saffronTint, borderWidth: 1, borderColor: colors.line }} accessibilityLabel="Live map">
-      <WebView ref={ref} source={{ html }} originWhitelist={['*']} onLoadEnd={() => ref.current?.postMessage(JSON.stringify({ restaurant, customer, rider }))} scrollEnabled={false} />
+    <View style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={{ position: 'absolute', width: 46, height: 46, borderRadius: 23, backgroundColor: colors.saffron, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.2] }) }] }} />
+      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.saffron, borderWidth: 3, borderColor: '#fff', ...shadow }} />
     </View>
   )
 }
+
+/**
+ * Live delivery map. Android: Google Maps (our API key). iPhone: Apple Maps (native, no key, smoothest).
+ * The road route is drawn in EON orange over a white casing from the rider (or the restaurant before
+ * pickup) to the customer, re-routed only when the rider really moved (>60 m or 45 s).
+ */
+export function LiveMap({ restaurant, customer, rider, height = 260 }: { restaurant?: P | null; customer?: P | null; rider?: P | null; height?: number }) {
+  const map = useRef<MapView>(null)
+  const [route, setRoute] = useState<C[] | null>(null)
+  const last = useRef<{ from: P; at: number; to: P } | null>(null)
+  const fitted = useRef(false)
+  const from = rider ?? restaurant ?? null
+
+  // re-route
+  useEffect(() => {
+    if (!from || !customer) { setRoute(null); return }
+    const l = last.current
+    if (l && metres(l.from, from) < 60 && Date.now() - l.at < 45000 && metres(l.to, customer) < 30) return
+    last.current = { from, at: Date.now(), to: customer }
+    const ac = new AbortController()
+    fetchRoute(from, customer, ac.signal).then((r) => { if (!ac.signal.aborted) setRoute(r) })
+    return () => ac.abort()
+  }, [from?.lat, from?.lng, customer?.lat, customer?.lng])
+
+  const points = useMemo(() => [restaurant, customer, rider].filter(Boolean).map((p) => toC(p as P)), [restaurant, customer, rider])
+
+  // frame everything once, then keep the moving rider in view
+  const frame = () => {
+    if (!map.current || !points.length) return
+    if (points.length === 1) map.current.animateToRegion({ ...points[0], latitudeDelta: 0.012, longitudeDelta: 0.012 }, 400)
+    else map.current.fitToCoordinates(points, { edgePadding: { top: 60, right: 60, bottom: 60, left: 60 }, animated: true })
+    fitted.current = true
+  }
+  useEffect(() => { if (!fitted.current) frame() }, [points.length])
+  useEffect(() => {
+    if (!rider || !fitted.current || !map.current) return
+    map.current.getMapBoundaries().then((b) => {
+      const inside = rider.lat < b.northEast.latitude && rider.lat > b.southWest.latitude && rider.lng < b.northEast.longitude && rider.lng > b.southWest.longitude
+      if (!inside) map.current?.animateCamera({ center: toC(rider) }, { duration: 600 })
+    }).catch(() => {})
+  }, [rider?.lat, rider?.lng])
+
+  const straight = !route && from && customer ? [toC(from), toC(customer)] : null
+  const line = route ?? straight
+
+  return (
+    <View style={[s.box, { height }]} accessibilityLabel="Live map">
+      <MapView
+        ref={map}
+        style={StyleSheet.absoluteFill}
+        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
+        customMapStyle={Platform.OS === 'android' ? STYLE : undefined}
+        mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
+        initialRegion={{ ...(points[0] ?? NAROWAL), latitudeDelta: 0.03, longitudeDelta: 0.03 }}
+        onMapReady={frame}
+        showsPointsOfInterests={false}
+        showsCompass={false}
+        toolbarEnabled={false}
+        pitchEnabled={false}
+        rotateEnabled={false}
+        loadingEnabled
+        loadingIndicatorColor={colors.saffron}
+        loadingBackgroundColor={colors.saffronTint}
+      >
+        {line && <Polyline coordinates={line} strokeColor="#FFFFFF" strokeWidth={9} lineCap="round" lineJoin="round" zIndex={1} />}
+        {line && <Polyline coordinates={line} strokeColor={colors.saffron} strokeWidth={5} lineCap="round" lineJoin="round" lineDashPattern={route ? undefined : [2, 10]} zIndex={2} />}
+        {restaurant && <Marker coordinate={toC(restaurant)} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} title="Restaurant"><Pin color={colors.ink} size={18} /></Marker>}
+        {customer && <Marker coordinate={toC(customer)} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} title="Delivery"><Pin color={colors.green} size={22} /></Marker>}
+        {rider && <Marker coordinate={toC(rider)} anchor={{ x: 0.5, y: 0.5 }} zIndex={10} title="Rider"><RiderDot /></Marker>}
+      </MapView>
+    </View>
+  )
+}
+
+const shadow = { shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 4 }
+const s = StyleSheet.create({ box: { borderRadius: 22, overflow: 'hidden', backgroundColor: colors.saffronTint, borderWidth: 1, borderColor: colors.line } })
