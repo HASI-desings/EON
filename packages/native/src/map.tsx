@@ -10,6 +10,10 @@ type C = { latitude: number; longitude: number }
 /** Google Maps key baked in at build time (GitHub secret GOOGLE_MAPS_API_KEY → app.config.js → extra). */
 const KEY: string = (Constants.expoConfig?.extra as any)?.mapsKey ?? ''
 const toC = (p: P): C => ({ latitude: p.lat, longitude: p.lng })
+/** A NaN / missing / out-of-range point makes Google Maps throw natively (the whole app closes), so drop it here. */
+const valid = (p?: P | null): P | null =>
+  p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 && !(p.lat === 0 && p.lng === 0) ? p : null
+const ANDROID = Platform.OS === 'android'
 const NAROWAL: C = { latitude: 32.1014, longitude: 74.873 }
 
 function metres(a: P, b: P) {
@@ -98,8 +102,11 @@ function RiderDot() {
  * The road route is drawn in EON orange over a white casing from the rider (or the restaurant before
  * pickup) to the customer, re-routed only when the rider really moved (>60 m or 45 s).
  */
-export function LiveMap({ restaurant, customer, rider, height = 260 }: { restaurant?: P | null; customer?: P | null; rider?: P | null; height?: number }) {
+export function LiveMap(props: { restaurant?: P | null; customer?: P | null; rider?: P | null; height?: number }) {
+  const restaurant = valid(props.restaurant), customer = valid(props.customer), rider = valid(props.rider), height = props.height ?? 260
   const map = useRef<MapView>(null)
+  // Android crashes ("Map size can't be 0") if the camera moves before the map has its size: wait for onMapReady.
+  const ready = useRef(false)
   const [route, setRoute] = useState<C[] | null>(null)
   const last = useRef<{ from: P; at: number; to: P } | null>(null)
   const fitted = useRef(false)
@@ -116,18 +123,18 @@ export function LiveMap({ restaurant, customer, rider, height = 260 }: { restaur
     return () => ac.abort()
   }, [from?.lat, from?.lng, customer?.lat, customer?.lng])
 
-  const points = useMemo(() => [restaurant, customer, rider].filter(Boolean).map((p) => toC(p as P)), [restaurant, customer, rider])
+  const points = useMemo(() => [restaurant, customer, rider].filter(Boolean).map((p) => toC(p as P)), [restaurant?.lat, restaurant?.lng, customer?.lat, customer?.lng, rider?.lat, rider?.lng])
 
   // frame everything once, then keep the moving rider in view
   const frame = () => {
-    if (!map.current || !points.length) return
+    if (!ready.current || !map.current || !points.length) return
     if (points.length === 1) map.current.animateToRegion({ ...points[0], latitudeDelta: 0.012, longitudeDelta: 0.012 }, 400)
     else map.current.fitToCoordinates(points, { edgePadding: { top: 60, right: 60, bottom: 60, left: 60 }, animated: true })
     fitted.current = true
   }
   useEffect(() => { if (!fitted.current) frame() }, [points.length])
   useEffect(() => {
-    if (!rider || !fitted.current || !map.current) return
+    if (!rider || !ready.current || !fitted.current || !map.current) return
     map.current.getMapBoundaries().then((b) => {
       const inside = rider.lat < b.northEast.latitude && rider.lat > b.southWest.latitude && rider.lng < b.northEast.longitude && rider.lng > b.southWest.longitude
       if (!inside) map.current?.animateCamera({ center: toC(rider) }, { duration: 600 })
@@ -146,7 +153,7 @@ export function LiveMap({ restaurant, customer, rider, height = 260 }: { restaur
         customMapStyle={Platform.OS === 'android' ? STYLE : undefined}
         mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
         initialRegion={{ ...(points[0] ?? NAROWAL), latitudeDelta: 0.03, longitudeDelta: 0.03 }}
-        onMapReady={frame}
+        onMapReady={() => { ready.current = true; frame() }}
         showsPointsOfInterests={false}
         showsCompass={false}
         toolbarEnabled={false}
@@ -158,9 +165,17 @@ export function LiveMap({ restaurant, customer, rider, height = 260 }: { restaur
       >
         {line && <Polyline coordinates={line} strokeColor="#FFFFFF" strokeWidth={9} lineCap="round" lineJoin="round" zIndex={1} />}
         {line && <Polyline coordinates={line} strokeColor={colors.saffron} strokeWidth={5} lineCap="round" lineJoin="round" lineDashPattern={route ? undefined : [2, 10]} zIndex={2} />}
-        {restaurant && <Marker coordinate={toC(restaurant)} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} title="Restaurant"><Pin color={colors.ink} size={18} /></Marker>}
-        {customer && <Marker coordinate={toC(customer)} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} title="Delivery"><Pin color={colors.green} size={22} /></Marker>}
-        {rider && <Marker coordinate={toC(rider)} anchor={{ x: 0.5, y: 0.5 }} zIndex={10} title="Rider"><RiderDot /></Marker>}
+        {/* Android draws custom-view markers by snapshotting them into bitmaps — a native crash source on the
+            new architecture (worst for the always-animating rider dot). Android uses Google's own pins instead. */}
+        {restaurant && (ANDROID
+          ? <Marker coordinate={toC(restaurant)} pinColor="violet" title="Restaurant" />
+          : <Marker coordinate={toC(restaurant)} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} title="Restaurant"><Pin color={colors.ink} size={18} /></Marker>)}
+        {customer && (ANDROID
+          ? <Marker coordinate={toC(customer)} pinColor="green" title="Delivery" />
+          : <Marker coordinate={toC(customer)} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} title="Delivery"><Pin color={colors.green} size={22} /></Marker>)}
+        {rider && (ANDROID
+          ? <Marker coordinate={toC(rider)} pinColor="orange" zIndex={10} title="Rider" />
+          : <Marker coordinate={toC(rider)} anchor={{ x: 0.5, y: 0.5 }} zIndex={10} title="Rider"><RiderDot /></Marker>)}
       </MapView>
     </View>
   )
