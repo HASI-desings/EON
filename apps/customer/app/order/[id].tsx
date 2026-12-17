@@ -3,9 +3,9 @@ import { formatRs, parseEwkbPoint, pkTime, type LatLng } from '@eon/shared'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Check, MessageCircle, Phone, Star } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
-import Animated, { ZoomIn, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
+import Animated, { FadeIn as Appear, FadeInUp } from 'react-native-reanimated'
 import { Linking, Modal, ScrollView, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { errText, fn, rpc, sb, getMe } from '../../src/sb'
 
 const FLOW = ['placed', 'accepted', 'preparing', 'ready', 'picked_up', 'on_the_way', 'delivered'] as const
@@ -102,11 +102,20 @@ export default function Track() {
   )
 }
 
-function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+/** Bottom sheet. The title sits in a fixed header (never scrolls or slides off the top), the sheet keeps clear
+ *  of the status bar / notch, and long content scrolls inside. */
+function Sheet({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
+  const insets = useSafeAreaInsets()
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <PressableScale onPress={onClose} accessibilityLabel="close" style={{ flex: 1, backgroundColor: 'rgba(31,26,23,0.45)' }}><View /></PressableScale>
-      <View style={{ maxHeight: '80%', backgroundColor: colors.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 }}>{children}</View>
+    <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, backgroundColor: 'rgba(31,26,23,0.45)', paddingTop: insets.top + 48 }}>
+        <PressableScale onPress={onClose} accessibilityLabel="close" style={{ flex: 1 }}><View /></PressableScale>
+        <View style={{ maxHeight: '100%', backgroundColor: colors.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: insets.bottom + 12 }}>
+          <View style={{ alignItems: 'center', paddingTop: 10 }}><View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line }} /></View>
+          <Txt size={20} weight="black" style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 6 }}>{title}</Txt>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 8, gap: 14 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        </View>
+      </View>
     </Modal>
   )
 }
@@ -127,16 +136,13 @@ function Rate({ orderId, hasRider, onDone }: { orderId: string; hasRider: boolea
     catch (e) { setErr(errText(e)) } finally { setBusy(false) }
   }
   return (
-    <Sheet onClose={onDone}>
-      <ScrollView contentContainerStyle={{ gap: 14 }}>
-        <Txt size={20} weight="black">{t('rateOrder')}</Txt>
+    <Sheet title={t('rateOrder')} onClose={onDone}>
         <Stars v={food} set={setFood} label={t('rateFood')} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TAGS.map((x) => <Chip key={x} label={x} on={tags.includes(x)} color={colors.green} onPress={() => setTags((s) => (s.includes(x) ? s.filter((y) => y !== x) : [...s, x]))} />)}</View>
         {hasRider && <Stars v={rid} set={setRid} label={t('rateRider')} />}
         <Input label={t('comment')} value={comment} onChangeText={setComment} multiline maxLength={500} />
         {!!err && <ErrorBox text={err} />}
         <Btn label={t('submit')} onPress={submit} loading={busy} disabled={!food} icon={<Check size={18} color={colors.onSaffron} />} />
-      </ScrollView>
     </Sheet>
   )
 }
@@ -150,8 +156,7 @@ function Report({ orderId, onClose }: { orderId: string; onClose: () => void }) 
     tell(t('issueSent')); onClose()
   }
   return (
-    <Sheet onClose={onClose}>
-      <Txt size={20} weight="black">{t('reportIssue')}</Txt>
+    <Sheet title={t('reportIssue')} onClose={onClose}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{Object.entries(CATS).map(([k, v]) => <Chip key={k} label={v} on={cat === k} onPress={() => setCat(k)} />)}</View>
       <Input label={t('comment')} value={desc} onChangeText={setDesc} multiline maxLength={1000} />
       {!!err && <ErrorBox text={err} />}
@@ -160,18 +165,15 @@ function Report({ orderId, onClose }: { orderId: string; onClose: () => void }) 
   )
 }
 
-/** Thank-you message box shown right after checkout: a ticked circle that pops in, then the order code. */
+/** Thank-you message box shown right after checkout: fades in calmly (no zoom, no bounce). */
 function Thanks({ open, code, restaurant, onClose }: { open: boolean; code: string; restaurant: string; onClose: () => void }) {
   const { t } = useI18n()
-  const pop = useSharedValue(0)
-  useEffect(() => { if (open) pop.value = withSpring(1, { damping: 11, stiffness: 160 }) }, [open, pop])
-  const ring = useAnimatedStyle(() => ({ transform: [{ scale: 0.4 + pop.value * 0.6 }], opacity: pop.value }))
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: 'rgba(31,26,23,0.5)', alignItems: 'center', justifyContent: 'center', padding: 28 }}>
-        <Animated.View entering={ZoomIn.springify().damping(14)} style={{ width: '100%', maxWidth: 380, backgroundColor: colors.surface, borderRadius: 28, padding: 26, alignItems: 'center', gap: 12,
+        <Animated.View entering={FadeInUp.duration(260).withInitialValues({ opacity: 0, transform: [{ translateY: 12 }] })} style={{ width: '100%', maxWidth: 380, backgroundColor: colors.surface, borderRadius: 28, padding: 26, alignItems: 'center', gap: 12,
           shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 30, shadowOffset: { width: 0, height: 14 }, elevation: 12 }}>
-          <Animated.View style={[{ width: 88, height: 88, borderRadius: 44, backgroundColor: colors.greenTint, alignItems: 'center', justifyContent: 'center' }, ring]}>
+          <Animated.View entering={Appear.delay(120).duration(260)} style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: colors.greenTint, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' }}><Check size={34} color="#FFF" strokeWidth={3} /></View>
           </Animated.View>
           <Txt size={22} weight="black" center>{t('thanksTitle')}</Txt>
