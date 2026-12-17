@@ -1,10 +1,10 @@
-import { BackButton, Btn, Card, ErrorBox, FadeIn, Loading, PressableScale, SplitText, Txt, colors, useI18n, usePageTitle } from '@eon/native'
+import { BackButton, Btn, Card, Chip, ErrorBox, FadeIn, Loading, PressableScale, SplitText, Txt, colors, useI18n, usePageTitle } from '@eon/native'
 import { formatRs } from '@eon/shared'
 import { Image } from 'expo-image'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Heart, Star } from 'lucide-react-native'
-import { useEffect, useMemo, useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ScrollView, type ScrollViewInstance, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Cover } from '../../src/RestaurantCard'
 import { sb, getMe } from '../../src/sb'
@@ -47,6 +47,15 @@ export default function RestaurantScreen() {
     const g = cats.map((c) => ({ c, items: items.filter((i) => i.category_id === c.id) })).filter((x) => x.items.length)
     return pop.length ? [{ c: { id: 'pop', name: t('popular') }, items: pop }, ...g] : g
   }, [cats, items, t])
+  // Category tabs: none picked = the whole menu, grouped; a tab = only that category.
+  const [tab, setTab] = useState<string | null>(null)
+  const shown = tab && grouped.some((g) => g.c.id === tab) ? grouped.filter((g) => g.c.id === tab) : grouped
+  const scroller = useRef<ScrollViewInstance>(null), tabsY = useRef(0), scrollY = useRef(0)
+  const pick = (k: string | null) => {
+    setTab(k)
+    // Start the picked category right under the tabs, if the page is already scrolled past them.
+    if (scrollY.current > tabsY.current) scroller.current?.scrollTo({ y: tabsY.current, animated: true })
+  }
 
   async function toggleFav() {
     const { data: u } = await getMe(); if (!u.user) return
@@ -58,7 +67,8 @@ export default function RestaurantScreen() {
   if (!r) return <SafeAreaView style={{ flex: 1 }}>{err ? <View style={{ padding: 20 }}><ErrorBox text={err} /></View> : <Loading />}</SafeAreaView>
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+      <ScrollView ref={scroller} contentContainerStyle={{ paddingBottom: 120 }} stickyHeaderIndices={grouped.length > 1 ? [2] : undefined}
+        onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={64}>
         <View><Cover uri={r.cover_url} name={r.name} h={240} />
           {!!r.logo_url && <Image source={{ uri: r.logo_url }} style={{ position: 'absolute', left: 20, bottom: 34, width: 64, height: 64, borderRadius: 18, borderWidth: 3, borderColor: colors.surface, zIndex: 2 }} />}
           <SafeAreaView edges={['top']} style={{ position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 6 }}>
@@ -77,7 +87,16 @@ export default function RestaurantScreen() {
           {!!r.description && <Txt size={14} color={colors.inkSoft}>{r.description}</Txt>}
         </View>
 
-        {grouped.map((g) => (
+        {grouped.length > 1 ? (
+          <View onLayout={(e) => { tabsY.current = e.nativeEvent.layout.y }} style={{ backgroundColor: colors.canvas, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+              <Chip label={t('fullMenu')} on={!tab} onPress={() => pick(null)} />
+              {grouped.map((g) => <Chip key={g.c.id} label={nm(g.c)} on={tab === g.c.id} onPress={() => pick(tab === g.c.id ? null : g.c.id)} />)}
+            </ScrollView>
+          </View>
+        ) : <View />}
+
+        {shown.map((g) => (
           <View key={g.c.id} style={{ paddingHorizontal: 20, marginTop: 10, gap: 10 }}>
             <Txt size={19} weight="black">{nm(g.c)}</Txt>
             {g.items.map((it: any, i: number) => {
