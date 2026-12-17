@@ -7,6 +7,7 @@ import { useRestaurant } from '../App'
 import { errorText, sb } from '../lib/sb'
 import { checkRestaurant, phoneInput, phoneOk } from '../lib/validate'
 import { LocationPicker, geocodeArea } from '../components/LocationPicker'
+import { TimePicker } from '../components/TimePicker'
 
 /** First-run wizard: where you are, when you're open, how you deliver. */
 export function Setup() {
@@ -65,8 +66,8 @@ export function Setup() {
     <div key="when"><h2>When are you open?</h2>
       <label className="row"><input type="checkbox" checked={f.allDay} onChange={(e) => setF({ ...f, allDay: e.target.checked })} /> Open 24 hours</label>
       {!f.allDay && <div className="grid2" style={{ marginTop: 12 }}>
-        <div><label className="label" htmlFor="op">Opens</label><input id="op" className="input" type="time" value={f.open} onChange={(e) => setF({ ...f, open: e.target.value })} /></div>
-        <div><label className="label" htmlFor="cl">Closes</label><input id="cl" className="input" type="time" value={f.close} onChange={(e) => setF({ ...f, close: e.target.value })} /></div></div>}
+        <div><div className="label">Opens</div><TimePicker label="Opens" value={f.open} onChange={(v) => setF((x) => ({ ...x, open: v }))} /></div>
+        <div><div className="label">Closes</div><TimePicker label="Closes" value={f.close} onChange={(v) => setF((x) => ({ ...x, close: v }))} /></div></div>}
       <p className="muted">You can set different hours per day later in Settings.</p>
     </div>,
     <div key="how"><h2>How do you deliver?</h2>

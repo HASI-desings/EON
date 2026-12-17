@@ -1,0 +1,95 @@
+name: Release · Restaurant desktop
+# Builds ONLY the restaurant desktop apps (Mac DMG + Windows EXE) and publishes them as their own release.
+# Every other app and release is left exactly as it is:
+#   - the previous restaurant-only release is replaced
+#   - EON-Restaurant-mac.dmg / EON-Restaurant-Setup.exe are removed from older releases, so there is one current copy
+#   - the new release is NOT marked "latest", so the download site and rider links keep pointing at the full release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps/restaurant/**', '.github/workflows/release-restaurant.yml']
+concurrency: { group: release-restaurant, cancel-in-progress: true }
+permissions: { contents: write }
+env:
+  SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+  SUPABASE_URL_SECRET: ${{ secrets.SUPABASE_URL }}
+
+jobs:
+  desktop:
+    name: Restaurant desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, script: 'dist:mac', glob: '*.dmg', out: EON-Restaurant-mac.dmg }
+          - { os: windows-latest, script: 'dist:win', glob: '*.exe', out: EON-Restaurant-Setup.exe }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/ci-client-env.sh --require
+      - name: Build installer
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+        run: pnpm --filter @eon/restaurant ${{ matrix.script }}
+      - name: Collect
+        run: |
+          mkdir -p out
+          f=$(ls apps/restaurant/release/${{ matrix.glob }} | head -1)
+          cp "$f" "out/${{ matrix.out }}"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 'desktop-${{ matrix.os }}'
+          path: 'out/${{ matrix.out }}'
+          if-no-files-found: error
+
+  release:
+    name: Publish restaurant release
+    needs: [desktop]   # only when BOTH installers built
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Replace the restaurant release
+        env:
+          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+        run: |
+          ls -la dist
+          [ -f dist/EON-Restaurant-mac.dmg ] && [ -f dist/EON-Restaurant-Setup.exe ] || { echo "::error::an installer is missing"; exit 1; }
+          VER=$(node -p "require('./apps/restaurant/package.json').version")
+          TAG="restaurant-v${VER}.${{ github.run_number }}"
+          cat > notes.md <<NOTES
+          ## EON Restaurant v${VER} (${TAG})
+
+          Only the restaurant desktop app. Customer, rider and iPhone apps are unchanged — get them from the main release.
+
+          | Download | For |
+          |---|---|
+          | **EON-Restaurant-mac.dmg** | macOS (Intel + Apple Silicon) |
+          | **EON-Restaurant-Setup.exe** | Windows 10/11 |
+
+          **What's new:** a 12-hour clock picker that can't loop · each day has an Open/Closed switch (closed days can be reopened) · adding staff takes one press and shows progress · a banner says exactly why customers can't order (no rider joined yet, paused, closed hours, busy mode) with the fix.
+
+          **First open on macOS:** the app isn't notarized yet — right-click → Open → Open.
+          **Windows:** SmartScreen may warn (unsigned) — More info → Run anyway.
+
+          Built from ${{ github.sha }}.
+          NOTES
+          sed -i 's/^          //' notes.md
+          # 1) remove the previous restaurant-only releases
+          for t in $(gh release list --limit 100 --json tagName -q '.[].tagName | select(startswith("restaurant-v"))'); do gh release delete "$t" --yes --cleanup-tag; done
+          # 2) take the old installers out of every other release (those releases keep all their other files)
+          for t in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do
+            for a in EON-Restaurant-mac.dmg EON-Restaurant-Setup.exe; do gh release delete-asset "$t" "$a" --yes 2>/dev/null && echo "removed $a from $t" || true; done
+          done
+          # 3) publish — not "latest", so customer/rider download links are untouched
+          gh release create "$TAG" dist/EON-Restaurant-mac.dmg dist/EON-Restaurant-Setup.exe --target "${{ github.sha }}" --title "EON Restaurant v${VER} — Mac & Windows" --notes-file notes.md --latest=false

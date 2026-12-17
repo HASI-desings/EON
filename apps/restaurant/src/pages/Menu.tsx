@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
 import { errorText, rpc, sb, uploadImage, useLive } from '../lib/sb'
 import { clampNum } from '../lib/validate'
+import { TimePicker } from '../components/TimePicker'
 
 type Group = { id: 'fast_food' | 'desi' | 'dessert'; name_en: string }
 type DT = { id: string; group_id: string; name_en: string }
@@ -176,8 +177,8 @@ function ItemEditor({ item, cats, groups, types, onClose, onSaved }: { item: any
         {listEditor('variants', 'Sizes (optional — price replaces the base price)')}
         {listEditor('addons', 'Add-ons (optional)')}
         <div className="grid2" style={{ marginTop: 14 }}>
-          <div><label className="label" htmlFor="af">Available from</label><input id="af" className="input" type="time" value={f.available_from ?? ''} onChange={(e) => set('available_from', e.target.value)} /></div>
-          <div><label className="label" htmlFor="at">Available until</label><input id="at" className="input" type="time" value={f.available_to ?? ''} onChange={(e) => set('available_to', e.target.value)} /></div>
+          <div><div className="label">Available from</div><TimePicker label="Available from" optional value={f.available_from} onChange={(v) => set('available_from', v)} /></div>
+          <div><div className="label">Available until</div><TimePicker label="Available until" optional value={f.available_to} onChange={(v) => set('available_to', v)} /></div>
         </div>
         <label className="row" style={{ marginTop: 14 }}><input type="checkbox" checked={!!f.is_popular} onChange={(e) => set('is_popular', e.target.checked)} /> Mark as popular</label>
         {err && <div className="err" role="alert" style={{ marginTop: 12 }}><CircleAlert size={16} aria-hidden />{err}</div>}

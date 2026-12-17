@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['apps/**', 'config/**', 'scripts/ci-client-env.sh', 'packages/**', 'assets/**', 'pnpm-lock.yaml', '.github/workflows/release.yml']
+    # restaurant-only changes are released by release-restaurant.yml; admin deploys itself on Vercel
+    paths: ['apps/**', '!apps/restaurant/**', '!apps/admin/**', 'config/**', 'scripts/ci-client-env.sh', 'packages/**', 'assets/**', 'pnpm-lock.yaml', '.github/workflows/release.yml']
 concurrency: { group: release, cancel-in-progress: true }
 permissions: { contents: write }
 env:

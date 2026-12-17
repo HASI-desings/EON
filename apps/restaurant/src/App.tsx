@@ -1,7 +1,7 @@
 import { Aurora, OrbitMark, SplitText, DialogHost } from '@eon/ui/web'
-import { BarChart3, CircleAlert, ClipboardList, LifeBuoy, LogOut, Settings as Cog, Star, UtensilsCrossed, Users, WifiOff } from 'lucide-react'
+import { BarChart3, Bike, CircleAlert, Clock, Flame, PauseCircle, ClipboardList, LifeBuoy, LogOut, Settings as Cog, Star, UtensilsCrossed, Users, WifiOff } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { sb, useLive, useSession } from './lib/sb'
+import { errorText, rpc, sb, useLive, useSession } from './lib/sb'
 import { openSupport } from './lib/support'
 import { phoneOk } from './lib/validate'
 import { Login } from './pages/Login'
@@ -102,6 +102,7 @@ function Authed({ userId }: { userId: string }) {
           {!phoneOk(state.r.phone) && page !== 'settings' && <div className="offline" role="alert" style={{ background: 'var(--coral-tint)', color: '#8E1B1F' }}>
             <CircleAlert size={16} aria-hidden /> Your phone number is missing or wrong, so riders and customers can’t call you.
             <button className="btn btn-sm btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => setPage('settings')}>Fix in Settings</button></div>}
+          <Readiness go={setPage} page={page} />
           <Page onNewCount={setNewCount} />
         </main>
       </div>
@@ -112,3 +113,45 @@ function Authed({ userId }: { userId: string }) {
 export const PageHead = ({ title, children }: { title: string; children?: React.ReactNode }) => (
   <div className="top"><h1><SplitText text={title} /></h1><div className="row" style={{ marginLeft: 'auto' }}>{children}</div></div>
 )
+
+type Ready = { accepting: boolean; paused: boolean; busy: boolean; open_now: boolean; riders_added: number; riders_joined: number }
+
+/** Says in plain words why customers can't order right now — and offers the fix — instead of them silently seeing "Busy". */
+function Readiness({ go, page }: { go: (p: (typeof PAGES)[number]['id']) => void; page: string }) {
+  const { r, role } = useRestaurant()
+  const [s, setS] = useState<Ready | null>(null), [working, setWorking] = useState(false), [err, setErr] = useState('')
+  const load = useCallback(async () => { try { setS(await rpc('restaurant_readiness', { p_restaurant: r.id })) } catch { /* keep the last answer */ } }, [r.id])
+  useEffect(() => { load(); const t = setInterval(load, 60_000); return () => clearInterval(t) }, [load, r.updated_at])
+  useLive(['riders'], load, `restaurant_id=eq.${r.id}`)
+  if (!s) return null
+  async function flag(p: { p_busy?: boolean; p_paused?: boolean }) {
+    setWorking(true); setErr('')
+    try { await rpc('set_restaurant_flags', { p_restaurant: r.id, p_busy: p.p_busy ?? null, p_paused: p.p_paused ?? null }); await load() }
+    catch (e) { setErr(errorText(e)) } finally { setWorking(false) }
+  }
+  const canManage = role !== 'cashier'
+  let icon = CircleAlert, text = '', action: React.ReactNode = null
+  if (s.paused) {
+    icon = PauseCircle; text = 'New orders are paused — customers can’t see your restaurant.'
+    action = <button className="btn btn-sm btn-primary" disabled={working} onClick={() => flag({ p_paused: false })}>{working ? 'Resuming…' : 'Resume orders'}</button>
+  } else if (s.riders_joined === 0) {
+    icon = Bike
+    text = s.riders_added === 0
+      ? 'Customers can’t order yet: add a rider. Every order needs one of your riders to deliver it.'
+      : 'Customers can’t order yet: your rider hasn’t joined. Ask them to open the EON Rider app and enter the join code.'
+    action = canManage && page !== 'riders' ? <button className="btn btn-sm btn-primary" onClick={() => go('riders')}>{s.riders_added === 0 ? 'Add a rider' : 'See join code'}</button> : null
+  } else if (!s.open_now) {
+    icon = Clock; text = 'You’re closed right now by your opening hours, so customers can’t order.'
+    action = role === 'owner' && page !== 'settings' ? <button className="btn btn-sm btn-ghost" onClick={() => go('settings')}>Opening hours</button> : null
+  } else if (s.busy) {
+    icon = Flame; text = 'Busy mode is on — customers see “Busy” and longer delivery times. Orders still come in.'
+    action = <button className="btn btn-sm btn-ghost" disabled={working} onClick={() => flag({ p_busy: false })}>{working ? 'Turning off…' : 'Turn off'}</button>
+  } else return null
+  const Icon = icon, blocking = !s.accepting
+  return (
+    <div className="offline" role={blocking ? 'alert' : 'status'} style={blocking ? { background: 'var(--coral-tint)', color: '#8E1B1F' } : { background: 'var(--saffron-tint)', color: '#7A3B00' }}>
+      <Icon size={16} aria-hidden /> <span>{err || text}</span>
+      {action && <span style={{ marginLeft: 'auto' }}>{action}</span>}
+    </div>
+  )
+}

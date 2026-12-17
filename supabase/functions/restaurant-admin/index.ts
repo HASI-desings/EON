@@ -32,15 +32,21 @@ Deno.serve(handle(async (req, body) => {
     case 'add_staff': {
       const { sb: me } = await caller(req)
       need(await rpcOrThrow(me, 'is_staff_of', { p_restaurant: body.restaurant_id, p_roles: ['owner'] }), 403, 'owner_only')
-      need(emailOk(body.email), 400, 'invalid_email')
+      const email = String(body.email ?? '').trim().toLowerCase()
+      const fullName = String(body.full_name ?? '').trim().slice(0, 60)
+      need(fullName.length >= 2, 400, 'staff_name_required')
+      need(emailOk(email), 400, 'invalid_email')
       need(['manager', 'cashier'].includes(body.role), 400, 'invalid_role')
-      need(typeof body.password === 'string' && body.password.length >= 8, 400, 'password_too_short')
+      need(typeof body.password === 'string' && body.password.length >= 8 && body.password.length <= 72, 400, 'password_too_short')
       const { data: u, error } = await sb.auth.admin.createUser({
-        email: body.email, password: body.password, email_confirm: true,
-        app_metadata: { role: 'restaurant' }, user_metadata: { full_name: String(body.full_name ?? '').slice(0, 60) },
+        email, password: body.password, email_confirm: true,
+        app_metadata: { role: 'restaurant' }, user_metadata: { full_name: fullName },
       })
       if (error) return json({ error: /already/i.test(error.message) ? 'email_taken' : error.message }, 400)
-      await sb.from('restaurant_staff').insert({ restaurant_id: body.restaurant_id, user_id: u.user.id, role: body.role })
+      // never leave a login that isn't linked to the restaurant
+      const { error: e2 } = await sb.from('restaurant_staff').insert({ restaurant_id: body.restaurant_id, user_id: u.user.id, role: body.role })
+      if (e2) { await sb.auth.admin.deleteUser(u.user.id); throw new Error(e2.message) }
+      await sb.from('profiles').update({ full_name: fullName }).eq('id', u.user.id)
       return json({ user_id: u.user.id })
     }
     case 'remove_staff': {

@@ -1,10 +1,11 @@
 import { DAY_NAMES, formatRs } from '@eon/shared'
-import { SpotlightCard } from '@eon/ui/web'
+import { SpotlightCard, ask } from '@eon/ui/web'
 import { CircleAlert, CircleCheck, Crown, ImagePlus, Loader2, Phone, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
 import { errorText, fn, rpc, sb, uploadImage, useLive } from '../lib/sb'
 import { checkRestaurant, clampNum, phoneInput, phoneOk } from '../lib/validate'
+import { TimePicker } from '../components/TimePicker'
 
 export function Settings() {
   const { r, role, reload } = useRestaurant()
@@ -19,8 +20,11 @@ export function Settings() {
   useEffect(() => { loadFees() }, [loadFees])
   useLive(['fee_settings'], loadFees)
 
+  const [flagging, setFlagging] = useState(false)
   async function flags(p: { p_busy?: boolean; p_paused?: boolean }) {
-    try { await rpc('set_restaurant_flags', { p_restaurant: r.id, p_busy: p.p_busy ?? null, p_paused: p.p_paused ?? null }); await reload() } catch (e) { setErr(errorText(e)) }
+    if (flagging) return
+    setFlagging(true); setErr('')
+    try { await rpc('set_restaurant_flags', { p_restaurant: r.id, p_busy: p.p_busy ?? null, p_paused: p.p_paused ?? null }); await reload() } catch (e) { setErr(errorText(e)) } finally { setFlagging(false) }
   }
   async function freeDelivery() {
     setErr('')
@@ -38,6 +42,20 @@ export function Settings() {
     if (error) setErr(errorText(error)); else { setMsg('Saved'); reload() }
   }
   const setHours = (d: number, i: 0 | 1, v: string) => setF((x: any) => ({ ...x, hours: { ...x.hours, [d]: [[i === 0 ? v : x.hours?.[d]?.[0]?.[0] ?? '12:00', i === 1 ? v : x.hours?.[d]?.[0]?.[1] ?? '23:00']] } }))
+  const setDay = (d: number, slot: [string, string] | null) => setF((x: any) => ({ ...x, hours: { ...x.hours, [d]: slot ? [slot] : [] } }))
+  // Closing a day remembers its hours, so switching it back on restores them instead of starting from nothing.
+  const [remembered, setRemembered] = useState<Record<number, [string, string]>>({})
+  function setDayOpen(d: number, open: boolean) {
+    const cur = f.hours?.[d]?.[0] as [string, string] | undefined
+    if (!open) { if (cur) setRemembered((m) => ({ ...m, [d]: cur })); setDay(d, null); return }
+    const other = Object.values(f.hours ?? {}).find((v: any) => v?.[0]) as [string, string][] | undefined
+    setDay(d, remembered[d] ?? other?.[0] ?? ['12:00', '23:00'])
+  }
+  const firstOpen = [1, 2, 3, 4, 5, 6, 0].find((d) => f.hours?.[d]?.[0]) ?? 1
+  function copyFirstOpenDay() {
+    const slot = f.hours?.[firstOpen]?.[0]
+    if (slot) setF((x: any) => ({ ...x, hours: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [slot]])) }))
+  }
 
   return (
     <div>
@@ -46,7 +64,7 @@ export function Settings() {
         <PhoneCard />
         <div className="card" style={{ padding: 18 }}>
           <b>Right now</b>
-          <div className="row between" style={{ marginTop: 12 }}><div><b>Busy mode</b><div className="muted" style={{ fontSize: 14 }}>Customers see longer delivery times.</div></div><button className={`toggle ${r.is_busy ? 'on' : ''}`} role="switch" aria-checked={r.is_busy} aria-label="Busy mode" onClick={() => flags({ p_busy: !r.is_busy })} /></div>
+          <div className="row between" style={{ marginTop: 12 }}><div><b>Busy mode</b><div className="muted" style={{ fontSize: 14 }}>Customers see a “Busy” label and longer delivery times. Orders still come in.</div></div><button className={`toggle ${r.is_busy ? 'on' : ''}`} role="switch" aria-checked={r.is_busy} aria-label="Busy mode" onClick={() => flags({ p_busy: !r.is_busy })} /></div>
           <div className="row between" style={{ marginTop: 12 }}><div><b>Pause new orders</b><div className="muted" style={{ fontSize: 14 }}>You disappear from EON until you resume.</div></div><button className={`toggle ${r.is_paused ? 'on' : ''}`} role="switch" aria-checked={r.is_paused} aria-label="Pause new orders" onClick={() => flags({ p_paused: !r.is_paused })} /></div>
           {role !== 'cashier' && <div className="row between" style={{ marginTop: 12 }}><div><b>Free delivery</b><div className="muted" style={{ fontSize: 14 }}>Customers pay no delivery charge — orders show delivery as “Free”.</div></div><button className={`toggle ${r.free_delivery ? 'on' : ''}`} role="switch" aria-checked={!!r.free_delivery} aria-label="Free delivery" onClick={freeDelivery} /></div>}
           <div className="row between" style={{ marginTop: 12 }}><div><b>Auto-print receipt on accept</b><div className="muted" style={{ fontSize: 14 }}>Uses your default 80 mm printer.</div></div><button className={`toggle ${f.auto_print ? 'on' : ''}`} role="switch" aria-checked={!!f.auto_print} aria-label="Auto print" onClick={() => setF({ ...f, auto_print: !f.auto_print })} /></div>
@@ -62,12 +80,23 @@ export function Settings() {
           </div>
           <label className="label" htmlFor="sd" style={{ marginTop: 12 }}>Description</label><textarea id="sd" className="input" rows={3} maxLength={300} style={{ resize: 'none', height: 92 }} value={f.description ?? ''} onChange={(e) => setF({ ...f, description: e.target.value })} />
           <div className="muted" style={{ fontSize: 12, textAlign: 'right' }}>{(f.description ?? '').length}/300</div>
-          <div className="label" style={{ marginTop: 14 }}>Opening hours (Pakistan time · close before open = past midnight · 00:00–00:00 = 24 h)</div>
-          {DAY_NAMES.map((d, i) => (
-            <div key={d} className="row" style={{ marginBottom: 6 }}><span style={{ width: 110 }}>{d}</span>
-              <input className="input" style={{ width: 140 }} type="time" aria-label={`${d} opens`} value={f.hours?.[i]?.[0]?.[0] ?? ''} onChange={(e) => setHours(i, 0, e.target.value)} />
-              <span>–</span><input className="input" style={{ width: 140 }} type="time" aria-label={`${d} closes`} value={f.hours?.[i]?.[0]?.[1] ?? ''} onChange={(e) => setHours(i, 1, e.target.value)} />
-              <button className="btn btn-ghost btn-sm" onClick={() => setF((x: any) => ({ ...x, hours: { ...x.hours, [i]: [] } }))}>Closed</button></div>))}
+          <div className="label" style={{ marginTop: 14 }}>Opening hours <span className="muted" style={{ fontWeight: 500 }}>· Pakistan time · a closing time earlier than opening means past midnight</span></div>
+          <div className="hours">
+            {DAY_NAMES.map((d, i) => {
+              const slot = f.hours?.[i]?.[0] as [string, string] | undefined
+              const open = !!slot, allDay = open && slot[0] === '00:00' && slot[1] === '00:00'
+              return (
+                <div key={d} className={`hours-row ${open ? '' : 'off'}`}>
+                  <span className="hours-day">{d}</span>
+                  <button type="button" className={`toggle ${open ? 'on' : ''}`} role="switch" aria-checked={open} aria-label={`${d} open`} onClick={() => setDayOpen(i, !open)} />
+                  {!open ? <span className="muted hours-state">Closed all day</span>
+                    : allDay ? <span className="hours-state"><b>Open 24 hours</b></span>
+                    : <div className="row hours-times"><TimePicker label={`${d} opens`} value={slot[0]} onChange={(v) => setHours(i, 0, v)} /><span className="muted">to</span><TimePicker label={`${d} closes`} value={slot[1]} onChange={(v) => setHours(i, 1, v)} /></div>}
+                  {open && <button type="button" className="btn btn-ghost btn-sm hours-24" onClick={() => (allDay ? setDay(i, ['12:00', '23:00']) : setDay(i, ['00:00', '00:00']))}>{allDay ? 'Set hours' : '24 h'}</button>}
+                </div>)
+            })}
+          </div>
+          <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={copyFirstOpenDay}>Copy {DAY_NAMES[firstOpen] ?? 'first'} to every day</button>
         </div>}
         {(err || msg) && <div className={err ? 'err' : 'chip'} role="status" style={msg ? { background: 'var(--green-tint)', color: 'var(--green-deep)', padding: 10 } : undefined}>{err ? <><CircleAlert size={16} aria-hidden />{err}</> : <><CircleCheck size={16} aria-hidden />{msg}</>}</div>}
         <div><button className="btn btn-primary" onClick={save}>Save changes</button></div>
@@ -131,21 +160,54 @@ function PlanBilling({ plan, fees }: { plan: string; fees: any }) {
 
 function Staff() {
   const { r } = useRestaurant()
-  const [list, setList] = useState<any[]>([]), [f, setF] = useState({ email: '', password: '', full_name: '', role: 'cashier' }), [err, setErr] = useState('')
-  const load = useCallback(() => { sb.from('restaurant_staff').select('user_id, role, profiles(full_name)').eq('restaurant_id', r.id).then(({ data }) => setList(data ?? [])) }, [r.id])
+  const blank = { email: '', password: '', full_name: '', role: 'cashier' }
+  const [list, setList] = useState<any[]>([]), [f, setF] = useState(blank), [err, setErr] = useState(''), [msg, setMsg] = useState('')
+  const [adding, setAdding] = useState(false), [removing, setRemoving] = useState('')
+  const load = useCallback(async () => {
+    const { data } = await sb.from('restaurant_staff').select('user_id, role, profiles(full_name)').eq('restaurant_id', r.id)
+    setList(data ?? [])
+  }, [r.id])
   useEffect(() => { load() }, [load])
+  useLive(['restaurant_staff'], load, `restaurant_id=eq.${r.id}`)
+
+  // One press = one account. The button locks and shows progress until the server answers.
+  async function add(e: React.FormEvent) {
+    e.preventDefault()
+    if (adding) return
+    setErr(''); setMsg('')
+    const email = f.email.trim().toLowerCase(), name = f.full_name.trim()
+    if (name.length < 2) return setErr('Enter the staff member’s name.')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setErr('Enter a valid email, like ali@gmail.com.')
+    if (f.password.length < 8) return setErr('The password needs at least 8 characters.')
+    setAdding(true)
+    try {
+      await fn('restaurant-admin', { action: 'add_staff', restaurant_id: r.id, ...f, email, full_name: name })
+      setF(blank); setMsg(`${name} can now sign in with ${email}.`)
+      await load()
+    } catch (e) { setErr(errorText(e)) } finally { setAdding(false) }
+  }
+  async function remove(s: any) {
+    if (removing) return
+    const name = s.profiles?.full_name ?? 'this staff member'
+    if (!(await ask({ title: `Remove ${name}?`, body: 'Their login stops working straight away.', confirm: 'Remove', cancel: 'Keep', danger: true }))) return
+    setErr(''); setMsg(''); setRemoving(s.user_id)
+    try { await fn('restaurant-admin', { action: 'remove_staff', restaurant_id: r.id, user_id: s.user_id }); await load() }
+    catch (e) { setErr(errorText(e)) } finally { setRemoving('') }
+  }
   return (
     <div className="card" style={{ padding: 18 }}>
       <b>Staff logins</b>
       <table className="t" style={{ marginTop: 8 }}><tbody>{list.map((s) => <tr key={s.user_id}><td>{s.profiles?.full_name ?? '—'}</td><td style={{ textTransform: 'capitalize' }}>{s.role}</td>
-        <td style={{ textAlign: 'right' }}>{s.role !== 'owner' && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={async () => { try { await fn('restaurant-admin', { action: 'remove_staff', restaurant_id: r.id, user_id: s.user_id }); load() } catch (e) { setErr(errorText(e)) } }}><Trash2 size={14} /></button>}</td></tr>)}</tbody></table>
-      <form className="grid4" style={{ marginTop: 12, alignItems: 'end' }} onSubmit={async (e) => { e.preventDefault(); setErr(''); try { await fn('restaurant-admin', { action: 'add_staff', restaurant_id: r.id, ...f }); setF({ email: '', password: '', full_name: '', role: 'cashier' }); load() } catch (e) { setErr(errorText(e)) } }}>
-        <input className="input" placeholder="Name" aria-label="Staff name" maxLength={60} value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
-        <input className="input" placeholder="Email" aria-label="Staff email" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <input className="input" placeholder="Password (8+)" aria-label="Staff password" type="password" minLength={8} maxLength={72} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
-        <div className="row"><select className="input" aria-label="Role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="cashier">Cashier</option><option value="manager">Manager</option></select><button className="btn btn-primary" aria-label="Add staff"><Plus size={16} /></button></div>
+        <td style={{ textAlign: 'right' }}>{s.role !== 'owner' && <button className="btn btn-ghost btn-sm" aria-label={`Remove ${s.profiles?.full_name ?? 'staff'}`} disabled={!!removing} onClick={() => remove(s)}>{removing === s.user_id ? <Loader2 size={14} className="spin" aria-hidden /> : <Trash2 size={14} />}</button>}</td></tr>)}</tbody></table>
+      <form className="grid4" style={{ marginTop: 12, alignItems: 'end' }} noValidate onSubmit={add} aria-busy={adding}>
+        <input className="input" placeholder="Name" aria-label="Staff name" maxLength={60} disabled={adding} value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
+        <input className="input" placeholder="Email" aria-label="Staff email" type="email" maxLength={120} autoComplete="off" disabled={adding} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value.replace(/\s/g, '') })} />
+        <input className="input" placeholder="Password (8+)" aria-label="Staff password" type="password" maxLength={72} autoComplete="new-password" disabled={adding} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        <div className="row"><select className="input" aria-label="Role" disabled={adding} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="cashier">Cashier</option><option value="manager">Manager</option></select>
+          <button className="btn btn-primary" style={{ minWidth: 92 }} disabled={adding}>{adding ? <><Loader2 size={16} className="spin" aria-hidden /> Adding</> : <><Plus size={16} aria-hidden /> Add</>}</button></div>
       </form>
       {err && <div className="err" role="alert" style={{ marginTop: 10 }}><CircleAlert size={16} aria-hidden />{err}</div>}
+      {msg && <div className="chip" role="status" style={{ marginTop: 10, background: 'var(--green-tint)', color: 'var(--green-deep)', padding: 10 }}><CircleCheck size={16} aria-hidden />{msg}</div>}
     </div>
   )
 }

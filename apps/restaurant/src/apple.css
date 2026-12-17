@@ -168,3 +168,21 @@ table.t tr { transition: background .25s; } table.t tbody tr:hover { background:
 .skel { position: relative; overflow: hidden; background: rgba(0,0,0,.06); border-radius: 10px; }
 .skel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.7) 50%, transparent 80%); background-size: 220% 100%; animation: sweep 1.3s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .skel::after, .thumb.uploading::after, .pic-drop.uploading::after { animation: none; } }
+
+/* ── 12-hour clock picker (replaces <input type="time">) ── */
+.tp { display: flex; align-items: center; gap: 6px; }
+.tp .input { width: auto; padding-right: 26px; min-width: 64px; font-variant-numeric: tabular-nums; }
+.tp-colon { font-weight: 700; color: var(--ink-soft); }
+.tp-ap { display: inline-flex; flex: none; }
+.tp-ap button { padding: 7px 10px; font-weight: 600; font-size: 13px; }
+.tp-ap button:disabled { opacity: .45; cursor: default; }
+
+/* ── opening hours: one row per day with an Open/Closed switch ── */
+.hours { display: grid; gap: 6px; }
+.hours-row { display: grid; grid-template-columns: 110px 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 10px;
+  border-radius: 14px; background: rgba(255,255,255,.6); transition: background .3s var(--spring), opacity .3s var(--spring); }
+.hours-row.off { background: rgba(118,118,128,.08); }
+.hours-row.off .hours-day { color: var(--ink-soft); }
+.hours-day { font-weight: 600; }
+.hours-state { font-size: 14px; }
+.hours-times { gap: 10px; flex-wrap: wrap; }
