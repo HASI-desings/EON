@@ -48,4 +48,4 @@ jobs:
           script: bash probe.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: ${{ inputs.app }}-probe, path: out/ }
+        with: { name: '${{ inputs.app }}-probe', path: out/ }
