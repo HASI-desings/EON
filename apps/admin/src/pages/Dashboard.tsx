@@ -49,7 +49,7 @@ export function Dashboard() {
 }
 
 /** How many people use the customer app, split by phone. The phone type comes from the app's sign-in. */
-function Customers({ s }: { s: any }) {
+export function Customers({ s }: { s: any }) {
   const total = Number(s.customers ?? 0), android = Number(s.customers_android ?? 0), ios = Number(s.customers_ios ?? 0)
   const other = Math.max(0, total - android - ios)
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0)

@@ -1,8 +1,8 @@
 import { Aurora, OrbitMark, SplitText, DialogHost } from '@eon/ui/web'
-import { BarChart3, Bike, CircleAlert, Clock, Flame, PauseCircle, ClipboardList, LifeBuoy, LogOut, Settings as Cog, Star, UtensilsCrossed, Users, WifiOff } from 'lucide-react'
+import { BarChart3, Bike, CircleAlert, Clock, Flame, PauseCircle, Wallet, ClipboardList, LifeBuoy, LogOut, Settings as Cog, Star, UtensilsCrossed, Users, WifiOff } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { errorText, rpc, sb, useLive, useSession } from './lib/sb'
-import { openSupport } from './lib/support'
+import { openSupport, waUrl } from './lib/support'
 import { phoneOk } from './lib/validate'
 import { Login } from './pages/Login'
 import { Orders } from './pages/Orders'
@@ -102,6 +102,7 @@ function Authed({ userId }: { userId: string }) {
           {!phoneOk(state.r.phone) && page !== 'settings' && <div className="offline" role="alert" style={{ background: 'var(--coral-tint)', color: '#8E1B1F' }}>
             <CircleAlert size={16} aria-hidden /> Your phone number is missing or wrong, so riders and customers can’t call you.
             <button className="btn btn-sm btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => setPage('settings')}>Fix in Settings</button></div>}
+          <PaymentReminder />
           <Readiness go={setPage} page={page} />
           <Page onNewCount={setNewCount} />
         </main>
@@ -153,5 +154,54 @@ function Readiness({ go, page }: { go: (p: (typeof PAGES)[number]['id']) => void
       <Icon size={16} aria-hidden /> <span>{err || text}</span>
       {action && <span style={{ marginLeft: 'auto' }}>{action}</span>}
     </div>
+  )
+}
+
+type Due = { id: string; kind: 'registration' | 'monthly' | 'platform_fee'; period: string; amount: number; due_on: string; overdue: boolean }
+type Dues = { due: Due[]; due_total: number; payment_method: 'bank' | 'wallet' | null; payment_details: string | null }
+const DUE_LABEL = { registration: 'Registration fee', monthly: 'Monthly fee', platform_fee: 'Platform fees' } as const
+const dueName = (d: Due) => `${DUE_LABEL[d.kind]}${d.kind === 'registration' ? '' : ` · ${new Date(`${d.period}T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`}`
+
+/**
+ * Unpaid fees. Stays on every page of this restaurant's app — for owners, managers and cashiers — until EON marks
+ * the payment as received in the admin panel (then it disappears live). Other restaurants never see it.
+ */
+function PaymentReminder() {
+  const { r } = useRestaurant()
+  const [d, setD] = useState<Dues | null>(null), [open, setOpen] = useState(false)
+  const load = useCallback(async () => { try { setD(await rpc('restaurant_dues', { p_restaurant: r.id })) } catch { /* keep the last answer */ } }, [r.id])
+  useEffect(() => { load(); const t = setInterval(load, 5 * 60_000); return () => clearInterval(t) }, [load])
+  useLive(['billing_charges'], load, `restaurant_id=eq.${r.id}`)
+  // once per app start, overdue money also opens as a pop-up so it can't be missed
+  useEffect(() => { if (d?.due.some((x) => x.overdue) && !sessionStorage.getItem('eon-dues-seen')) { setOpen(true); sessionStorage.setItem('eon-dues-seen', '1') } }, [d])
+  if (!d || !d.due.length) return null
+  const overdue = d.due.some((x) => x.overdue)
+  const rs = (n: number) => `Rs ${Math.round(n).toLocaleString('en-PK')}`
+  const how = d.payment_method === 'wallet' ? 'JazzCash / Easypaisa' : d.payment_method === 'bank' ? 'bank transfer' : ''
+  const receipt = () => window.open(waUrl(`Assalam o Alaikum! ${r.name} has paid ${rs(d.due_total)} for: ${d.due.map(dueName).join(', ')}. Sending the receipt.`), '_blank')
+  return (
+    <>
+      <div className="offline" role="alert" style={{ background: overdue ? 'var(--coral-tint)' : 'var(--saffron-tint)', color: overdue ? '#8E1B1F' : '#7A3B00', flexWrap: 'wrap' }}>
+        <Wallet size={16} aria-hidden />
+        <span><b>{overdue ? 'Payment overdue' : 'Payment due'}: {rs(d.due_total)}</b> — {d.due.map(dueName).join(', ')}.{overdue ? ' Pay now to stay visible to customers.' : ''}</span>
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+          <button className="btn btn-sm btn-ghost" onClick={() => setOpen(true)}>Details</button>
+          <button className="btn btn-sm btn-primary" onClick={receipt}>Send receipt</button>
+        </span>
+      </div>
+      {open && <div className="eon-dialog-bg" role="presentation" onClick={() => setOpen(false)}>
+        <div className="eon-dialog card" role="dialog" aria-label="Payment due" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440 }}>
+          <h2 style={{ marginTop: 0 }}>{overdue ? 'Payment overdue' : 'Payment due'}</h2>
+          <table className="t"><tbody>{d.due.map((x) => <tr key={x.id}><td>{dueName(x)}<div className="muted" style={{ fontSize: 12 }}>Due {new Date(`${x.due_on}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div></td><td className="tabular" style={{ textAlign: 'right' }}>{rs(x.amount)}</td></tr>)}
+            <tr><td><b>Total</b></td><td className="tabular" style={{ textAlign: 'right' }}><b>{rs(d.due_total)}</b></td></tr></tbody></table>
+          {how && <p className="muted" style={{ marginBottom: 0 }}>Pay by {how}{d.payment_details ? `: ${d.payment_details}` : ''}.</p>}
+          <p className="muted">After paying, send the receipt. This reminder goes away as soon as the payment is confirmed.</p>
+          <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+            <button className="btn btn-ghost" onClick={() => setOpen(false)}>Later</button>
+            <button className="btn btn-primary" onClick={receipt}>Send receipt on WhatsApp</button>
+          </div>
+        </div>
+      </div>}
+    </>
   )
 }

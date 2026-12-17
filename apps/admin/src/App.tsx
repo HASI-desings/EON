@@ -1,5 +1,5 @@
 import { Aurora, OrbitMark, ShinyText, SplitText } from '@eon/ui/web'
-import { BadgePercent, Download, ChefHat, CircleAlert, FileClock, Gauge, Image, Map, MessageSquareWarning, Settings2, Store, Tags, LogOut, Fingerprint, ShieldCheck, KeyRound } from 'lucide-react'
+import { BadgePercent, Download, ChefHat, CircleAlert, FileClock, Gauge, Image, Map, MessageSquareWarning, Settings2, Store, Tags, LogOut, Fingerprint, ShieldCheck, KeyRound, FileSignature, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { errorText, rpc, sb, useSession } from './lib/sb'
 import { Dashboard } from './pages/Dashboard'
@@ -9,11 +9,15 @@ import { Zones } from './pages/Zones'
 import { Crud } from './pages/Crud'
 import { Apps } from './pages/Apps'
 import { Codes } from './pages/Codes'
+import { Contracts } from './pages/Contracts'
+import { Revenue } from './pages/Revenue'
 import { MfaGate, Security, authErr } from './pages/Security'
 
 const PAGES = [
   { id: 'dash', label: 'Dashboard', icon: Gauge, el: () => <Dashboard /> },
   { id: 'rest', label: 'Restaurants', icon: Store, el: () => <Restaurants /> },
+  { id: 'revenue', label: 'Revenue', icon: Wallet, el: () => <Revenue /> },
+  { id: 'contracts', label: 'Contracts', icon: FileSignature, el: () => <Contracts /> },
   { id: 'codes', label: 'Codes', icon: KeyRound, el: () => <Codes /> },
   { id: 'comp', label: 'Complaints', icon: MessageSquareWarning, el: () => <Complaints /> },
   { id: 'promo', label: 'Promo codes', icon: BadgePercent, el: () => <Crud table="promo_codes" title="Promo codes" order="created_at" fields={[

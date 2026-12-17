@@ -1,7 +1,7 @@
 {
   "name": "@eon/restaurant",
   "productName": "EON Restaurant",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "EON Restaurant — orders, riders and menu for EON partner kitchens",
   "author": "EON",
