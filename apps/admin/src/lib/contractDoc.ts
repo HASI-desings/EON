@@ -75,12 +75,13 @@ export function contractHtml(c: ContractData) {
   const firstMonth = isMonthly ? monthly : isPerOrder ? 0 : null
   const total = reg.net !== null && firstMonth !== null ? reg.net + firstMonth + (featured ? fFee ?? 0 : 0) : null
   const tick = (on: boolean) => `<span class="box">${on ? '✓' : ''}</span>`
-  const late = `Unpaid ${grace} days after the due date, the Company may be hidden until paid.`
+  // Terms stay generic: every amount, date and period lives only in the fee table and the details box.
+  const late = `If a payment is still unpaid after the grace period, the Company may be hidden until it is paid.`
   const planTerm = isMonthly
-    ? `Monthly plan: ${amount(monthly)} paid in advance by the ${dayOf(c.due_day)} of each month. No per-order fee is owed to ProSol. ${late} No refunds for part months.`
+    ? `Monthly plan: the monthly fee is paid in advance by the due date each month, and no per-order fee is owed to ProSol. ${late} No refunds for part months.`
     : isPerOrder
-      ? `Per-order plan: no monthly fee. ProSol earns ${pkr(pf)} on every completed order, paid by the customer and collected by the Company’s riders; the Company pays each month’s total by the ${dayOf(c.due_day)} of the next month, as per ProSol’s records. ${late}`
-      : `The Company chooses one plan above. <b>Monthly:</b> the monthly fee is paid in advance by the ${dayOf(c.due_day)} of each month, with no per-order fee. <b>Per order:</b> no monthly fee; ProSol earns ${pkr(pf)} on every completed order, collected by the Company’s riders and paid by the ${dayOf(c.due_day)} of the next month. ${late}`
+      ? `Per-order plan: no monthly fee. ProSol earns the platform fee on every completed order, paid by the customer and collected by the Company’s riders; the Company pays each month’s total by the due date in the next month, as per ProSol’s records. ${late}`
+      : `The Company chooses one plan above. <b>Monthly:</b> monthly fee paid in advance by the due date, no per-order fee. <b>Per order:</b> no monthly fee; ProSol earns the platform fee on each completed order, collected by the Company’s riders and paid monthly by the due date. ${late}`
   const early = isPerOrder ? '' : isMonthly ? ' Leaving early: pay the rest of the minimum period.' : ' Leaving the monthly plan early: pay the rest of the minimum period.'
   const founder = has(c.eon_signatory) ? esc(c.eon_signatory) : PROSOL.founder
 
@@ -94,21 +95,24 @@ export function contractHtml(c: ContractData) {
     ['Data, reviews and branding', `Customer details belong to ProSol and are used only to deliver orders. Reviews are not removed on request. ProSol may show the Company’s name, logo and photos. The Company is responsible for its own logins.`],
     ['Pause or removal', `For unpaid money, many rejected or cancelled orders, complaints, fake orders, misconduct, or breaking the law or this agreement.`],
     ['Servers and apps', `ProSol is responsible for keeping its servers and apps running: if they go down, that is ProSol’s responsibility and ProSol fixes it as fast as possible. ProSol is not liable for customer actions.`],
-    ['Length and ending', `Renews monthly; minimum ${minTerm === null ? line(40) : minTerm} months. Either side ends it with ${notice} days’ written notice (WhatsApp counts). ${early ? early.trim() + ' ' : ''}Nothing is refunded; all money owed is paid on ending.`],
-    ['Taxes and disputes', `Fees exclude government taxes. Disputes: talk first for 15 days, then arbitration or the courts of ${esc(c.court_city || 'Narowal')}, under Pakistani law. This is the whole agreement; changes must be in writing.`],
+    ['Length and ending', `Renews monthly for at least the minimum period. Either side ends it with written notice for the notice period (WhatsApp counts). ${early ? early.trim() + ' ' : ''}Nothing is refunded; all money owed is paid on ending.`],
+    ['Taxes and disputes', `Fees exclude government taxes. Disputes: talk first, then arbitration or the courts of ${esc(c.court_city || 'Narowal')}, under Pakistani law. This is the whole agreement; changes must be in writing.`],
   ]
 
   const row = (d: string, sub: string, when: string, amt: string) =>
     `<tr><td>${d}${sub ? `<small>${sub}</small>` : ''}</td><td>${when}</td><td class="r">${amt}</td></tr>`
 
   return `<!doctype html><html><head><meta charset="utf-8"/><title>PROSOL Agreement ${esc(no)}</title><style>
-  @page { size: A4; margin: 12mm 14mm 13mm;
-    @bottom-left { content: 'PROSOL · Agreement ${no ? esc(no) + ' ' : ''}· v1'; font: 7.5pt Helvetica, Arial, sans-serif; color: #8A8A90; }
-    @bottom-right { content: counter(page) ' / ' counter(pages); font: 7.5pt Helvetica, Arial, sans-serif; color: #8A8A90; } }
+  /* margin 0: the browser then has no room to print its own header/footer (page address such as about:srcdoc, date) */
+  @page { size: A4; margin: 0; }
+  @media print { .sheet { padding: 12mm 14mm 10mm; min-height: 296mm; } }
+  .sheet { position: relative; }
+  /* extra rows (featured listing, notes, both plans) → slightly tighter so it still fits one page */
+  .dense tbody td { padding: 4px 10px; } .dense .blocks { padding: 9px 0 7px; } .dense .sec { margin-top: 7px; } .dense ol { font-size: 7.8pt; line-height: 1.3; } .dense li { margin-bottom: 2px; } .dense .sign { margin-top: 8px; } .dense .sig { height: 24px; }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: #fff; color: #1d1d1f; font: 8.6pt/1.38 Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sheet { margin: 0 auto; }
-  @media screen { body { background: #EDEDF0; padding: 20px 0; } .sheet { background: #fff; width: 210mm; min-height: 297mm; padding: 12mm 14mm 13mm; box-shadow: 0 8px 30px rgba(0,0,0,.08); } .foot { display: block !important; } }
+  @media screen { body { background: #EDEDF0; padding: 20px 0; } .sheet { background: #fff; width: 210mm; min-height: 297mm; padding: 12mm 14mm 13mm; box-shadow: 0 8px 30px rgba(0,0,0,.08); } }
   header { display: flex; justify-content: space-between; align-items: flex-start; padding: 0 0 12px; border-bottom: 1px solid #E5E5EA; }
   .brand { display: flex; align-items: center; gap: 16px; } .brand img { width: 84px; height: auto; }
   .brand b { display: block; font-size: 13pt; letter-spacing: .01em; } .brand span { color: #8A8A90; font-size: 8pt; }
@@ -127,12 +131,13 @@ export function contractHtml(c: ContractData) {
   .sec { margin-top: 10px; }
   .fill { display: inline-block; border-bottom: .6px solid #B4B4BA; height: .9em; vertical-align: -1px; }
   .box { display: inline-block; width: 8px; height: 8px; border: 1px solid #1d1d1f; margin-right: 6px; vertical-align: -1px; }
-  ol { margin: 2px 0 0; padding-left: 16px; column-count: 2; column-gap: 20px; font-size: 7.7pt; line-height: 1.34; } li { margin: 0 0 3px; padding-left: 1px; break-inside: avoid; } li b { font-weight: 700; }
+  /* one term per line, full width (the layout of the approved A-00004 print) */
+  ol { margin: 2px 0 0; padding-left: 18px; font-size: 8pt; line-height: 1.34; } li { margin: 0 0 3px; padding-left: 2px; break-inside: avoid; } li b { font-weight: 700; }
   .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; margin-top: 14px; page-break-inside: avoid; }
   .sig { border-bottom: .7px solid #1d1d1f; height: 30px; margin-bottom: 3px; }
   .sign div div.t { line-height: 1.4; font-size: 7.8pt; } .sign .t b { font-size: 8.6pt; } .sign .t span { color: #8A8A90; }
-  .foot { display: none; margin-top: 30px; font-size: 7.5pt; color: #8A8A90; }
-  </style></head><body><div class="sheet">
+  .foot { position: absolute; left: 14mm; bottom: 6mm; font-size: 7.5pt; color: #8A8A90; }
+  </style></head><body${featured || has(c.notes) || !plan ? ' class="dense"' : ''}><div class="sheet">
   <header>
     <div class="brand"><img src="${PROSOL_LOGO}" alt="ProSol"/><div><b>${PROSOL.name}</b><span>${PROSOL.email} · ${PROSOL.phone}</span></div></div>
     <div class="doc"><b>AGREEMENT</b><span>${no ? esc(no) : 'A-' + line(46)} · v1</span></div>
@@ -156,6 +161,8 @@ export function contractHtml(c: ContractData) {
         <span class="k">Start date</span><span class="v">${has(c.start_date) ? esc(fmtDate(c.start_date)) : line(110)}</span>
         <span class="k">Pricing plan</span><span class="v">${isMonthly ? 'Monthly fee' : isPerOrder ? 'Fee per order' : `${tick(false)}Monthly &nbsp; ${tick(false)}Per order`}</span>
         <span class="k">Minimum period</span><span class="v">${minTerm === null ? line(26) : minTerm} months</span>
+        <span class="k">Notice period</span><span class="v">${notice} days</span>
+        <span class="k">Grace period</span><span class="v">${grace} days</span>
       </div>
     </div>
   </div>
