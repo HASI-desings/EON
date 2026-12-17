@@ -1,15 +1,16 @@
 import { formatRs } from '@eon/shared'
 import { AnimatedItem, ask } from '@eon/ui/web'
 import { AnimatePresence, motion } from 'framer-motion'
-import { CircleAlert, ImagePlus, Pencil, Plus, Tag, Trash2, X } from 'lucide-react'
+import { CircleAlert, FileUp, ImagePlus, Pencil, Plus, Tag, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
 import { errorText, rpc, sb, uploadImage, useLive } from '../lib/sb'
 import { clampNum } from '../lib/validate'
 import { TimePicker } from '../components/TimePicker'
+import { MenuImport } from '../components/MenuImport'
 
 type Group = { id: 'fast_food' | 'desi' | 'dessert'; name_en: string }
-type DT = { id: string; group_id: string; name_en: string }
+type DT = { id: string; group_id: string; slug: string | null; name_en: string }
 
 export function Menu() {
   const { r, role } = useRestaurant()
@@ -17,7 +18,7 @@ export function Menu() {
   const [cats, setCats] = useState<any[]>([])
   const [items, setItems] = useState<any[]>([])
   const [groups, setGroups] = useState<Group[]>([]), [types, setTypes] = useState<DT[]>([])
-  const [edit, setEdit] = useState<any | null>(null)
+  const [edit, setEdit] = useState<any | null>(null), [importing, setImporting] = useState(false)
   const [err, setErr] = useState(''), [loaded, setLoaded] = useState(false)
 
   const load = useCallback(async () => {
@@ -25,7 +26,7 @@ export function Menu() {
       sb.from('menu_categories').select('*').eq('restaurant_id', r.id).order('sort'),
       sb.from('menu_items').select('*, item_variants(*), item_addons(*), menu_item_dish_types(dish_type_id)').eq('restaurant_id', r.id).order('sort'),
       sb.from('dish_groups').select('id, name_en').order('sort'),
-      sb.from('dish_types').select('id, group_id, name_en').eq('active', true).order('sort'),
+      sb.from('dish_types').select('id, group_id, slug, name_en').eq('active', true).order('sort'),
     ])
     setCats(c.data ?? []); setItems(i.data ?? []); setGroups((g.data ?? []) as Group[]); setTypes(t.data ?? []); setLoaded(true)
   }, [r.id])
@@ -47,7 +48,8 @@ export function Menu() {
 
   return (
     <div>
-      <PageHead title="Menu">{canEdit && <><button className="btn btn-ghost" onClick={() => { setErr(''); setNewCat('') }}><Plus size={16} aria-hidden /> Category</button>
+      <PageHead title="Menu">{canEdit && <><button className="btn btn-ghost" disabled={!loaded} onClick={() => setImporting(true)}><FileUp size={16} aria-hidden /> Import CSV</button>
+        <button className="btn btn-ghost" onClick={() => { setErr(''); setNewCat('') }}><Plus size={16} aria-hidden /> Category</button>
         <button className="btn btn-primary" disabled={!cats.length} onClick={() => setEdit({ category_id: cats[0]?.id, name: '', base_price: 0, dish_group_id: '', dish_type_ids: [], variants: [], addons: [], in_stock: true })}><Plus size={16} aria-hidden /> Item</button></>}</PageHead>
       <div className="page">
         {err && <div className="err" role="alert" style={{ marginBottom: 12 }}><CircleAlert size={16} aria-hidden />{err}</div>}
@@ -57,7 +59,7 @@ export function Menu() {
           <button className="btn btn-ghost" type="button" onClick={() => setNewCat(null)}>Cancel</button>
         </form>}
         {!loaded && <MenuSkeleton />}
-        {loaded && !cats.length && <div className="empty">Start by adding a category, then your dishes. Every dish needs Food Finder tags so hungry customers can find it.</div>}
+        {loaded && !cats.length && <div className="empty">Start by adding a category, then your dishes — or bring your whole menu at once with <b>Import CSV</b>. Every dish needs Food Finder tags so hungry customers can find it.</div>}
         {cats.map((c) => (
           <section key={c.id} style={{ marginBottom: 26 }}>
             <div className="row between"><h2 style={{ margin: '0 0 10px' }}>{c.name}</h2>
@@ -79,6 +81,7 @@ export function Menu() {
           </section>))}
       </div>
       <AnimatePresence>{edit && <ItemEditor item={edit} cats={cats} groups={groups} types={types} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}</AnimatePresence>
+      <AnimatePresence>{importing && <MenuImport restaurantId={r.id} groups={groups} types={types} onClose={() => setImporting(false)} onDone={load} />}</AnimatePresence>
     </div>
   )
 }
@@ -176,9 +179,11 @@ function ItemEditor({ item, cats, groups, types, onClose, onSaved }: { item: any
         </div>
         {listEditor('variants', 'Sizes (optional — price replaces the base price)')}
         {listEditor('addons', 'Add-ons (optional)')}
-        <div className="grid2" style={{ marginTop: 14 }}>
-          <div><div className="label">Available from</div><TimePicker label="Available from" optional value={f.available_from} onChange={(v) => set('available_from', v)} /></div>
-          <div><div className="label">Available until</div><TimePicker label="Available until" optional value={f.available_to} onChange={(v) => set('available_to', v)} /></div>
+        {/* one time per row: two full pickers side by side are wider than the drawer and pushed it off-screen */}
+        <div className="label" style={{ marginTop: 14 }}>Only available at certain times? (optional)</div>
+        <div className="avail">
+          <span className="muted">From</span><TimePicker label="Available from" optional value={f.available_from} onChange={(v) => set('available_from', v)} />
+          <span className="muted">Until</span><TimePicker label="Available until" optional value={f.available_to} onChange={(v) => set('available_to', v)} />
         </div>
         <label className="row" style={{ marginTop: 14 }}><input type="checkbox" checked={!!f.is_popular} onChange={(e) => set('is_popular', e.target.checked)} /> Mark as popular</label>
         {err && <div className="err" role="alert" style={{ marginTop: 12 }}><CircleAlert size={16} aria-hidden />{err}</div>}

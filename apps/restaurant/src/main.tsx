@@ -8,6 +8,7 @@ import './apple.css'
 import 'leaflet/dist/leaflet.css'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { configured } from './lib/sb'
 
 function NotConfigured() {
@@ -21,4 +22,4 @@ function NotConfigured() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(configured ? <App /> : <NotConfigured />)
+createRoot(document.getElementById('root')!).render(configured ? <ErrorBoundary><App /></ErrorBoundary> : <NotConfigured />)

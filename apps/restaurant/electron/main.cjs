@@ -7,6 +7,24 @@ const fs = require('node:fs')
 
 let win, tray
 
+// Never let one bad event take the whole app down: log it and keep running.
+// (An uncaught error in this process shows Electron's crash dialog and kills the restaurant's order screen.)
+const LOG = () => path.join(app.getPath('userData'), 'eon-errors.log')
+function logError(where, err) {
+  const line = `[${new Date().toISOString()}] ${where}: ${err && err.stack ? err.stack : String(err)}\n`
+  try { fs.appendFileSync(LOG(), line) } catch { /* disk not writable — nothing else to do */ }
+  console.error(line)
+}
+process.on('uncaughtException', (e) => logError('main', e))
+process.on('unhandledRejection', (e) => logError('main promise', e))
+
+/** Show the window, re-creating it if macOS closed it (calling show() on a closed window used to crash the app). */
+function showWin() {
+  if (!win || win.isDestroyed()) createWindow()
+  if (win.isMinimized()) win.restore()
+  win.show(); win.focus()
+}
+
 // Serve the built UI from app://eon/ instead of file://. Chromium refuses ES-module scripts from
 // file:// (CORS) which left the window blank; a standard+secure custom scheme behaves like https.
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }])
@@ -32,6 +50,16 @@ function createWindow() {
   else win.loadURL('app://eon/index.html')
   // External links open in the browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' } })
+  // If the page itself crashes or freezes, reload it instead of leaving a dead white window.
+  let crashes = 0
+  win.webContents.on('render-process-gone', (_e, d) => {
+    logError('renderer', `${d.reason} (exit ${d.exitCode})`)
+    if (d.reason === 'clean-exit' || win.isDestroyed()) return
+    if (++crashes <= 3) setTimeout(() => !win.isDestroyed() && win.reload(), 800)
+  })
+  win.on('unresponsive', () => logError('renderer', 'page stopped responding'))
+  win.webContents.on('console-message', (_e, level, message) => { if (level >= 3) logError('page', message) })
+  win.on('closed', () => { win = null })
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://eon/') && !(isDev && url.startsWith(process.env.EON_DEV_URL))) e.preventDefault() })
 }
 
@@ -40,24 +68,24 @@ function createTray() {
     const img = nativeImage.createFromPath(path.join(__dirname, '../build/icon.png')).resize({ width: 18, height: 18 })
     tray = new Tray(img)
     tray.setToolTip('EON Restaurant')
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open EON Restaurant', click: () => { win.show(); win.focus() } }, { type: 'separator' }, { label: 'Quit', role: 'quit' }]))
-    tray.on('click', () => { win.show(); win.focus() })
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open EON Restaurant', click: showWin }, { type: 'separator' }, { label: 'Quit', role: 'quit' }]))
+    tray.on('click', showWin)
   } catch { /* tray is optional (e.g. some Linux desktops) */ }
 }
 
 ipcMain.handle('eon:notify', (_e, { title, body }) => {
   if (Notification.isSupported()) {
     const n = new Notification({ title, body, silent: true }) // the app plays its own loud alert
-    n.on('click', () => { win.show(); win.focus() })
+    n.on('click', showWin)
     n.show()
   }
-  win.flashFrame(true)
+  if (win && !win.isDestroyed()) win.flashFrame(true)
 })
 ipcMain.handle('eon:badge', (_e, count) => {
   if (process.platform === 'darwin') app.dock?.setBadge(count ? String(count) : '')
   else app.setBadgeCount?.(count)
   tray?.setTitle?.(count ? ` ${count}` : '')
-  win.setOverlayIcon?.(null, '')
+  if (win && !win.isDestroyed()) win.setOverlayIcon?.(null, '')
 })
 
 // Silent receipt printing to the default (thermal) printer, 80 mm wide.
@@ -83,7 +111,10 @@ function setupUpdater() {
   try {
     const { autoUpdater } = require('electron-updater')
     autoUpdater.autoDownload = true
-    autoUpdater.on('update-downloaded', () => win?.webContents.send('eon:update-ready'))
+    // Without an 'error' listener a failed update check (offline, no update file, unsigned Mac app)
+    // is thrown as an uncaught exception — that was the crash. Now it is only logged.
+    autoUpdater.on('error', (e) => logError('updater', e))
+    autoUpdater.on('update-downloaded', () => { if (win && !win.isDestroyed()) win.webContents.send('eon:update-ready') })
     autoUpdater.checkForUpdatesAndNotify().catch(() => {})
     setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 6 * 3600_000)
     ipcMain.handle('eon:install-update', () => autoUpdater.quitAndInstall())
@@ -92,8 +123,8 @@ function setupUpdater() {
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', () => { if (win) { win.show(); win.focus() } })
+  app.on('second-instance', () => { if (app.isReady()) showWin() })
   app.whenReady().then(() => { if (!isDev) registerAppProtocol(); createWindow(); createTray(); setupUpdater() })
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); else win.show() })
+  app.on('activate', () => { if (app.isReady()) showWin() })
 }

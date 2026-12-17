@@ -73,7 +73,7 @@ export function contractHtml(c: ContractData) {
   const founder = has(c.eon_signatory) ? esc(c.eon_signatory) : PROSOL.founder
 
   const terms: [string, string][] = [
-    ['Service', `ProSol lists the Company in the ProSol ordering app, sends it customer orders, and gives it the ProSol business app and WhatsApp support. ProSol does not promise any number of orders or sales.`],
+    ['Service', `ProSol lists the Company in the ProSol ordering app (EON), sends it customer orders, and gives it the ProSol business app and WhatsApp support. ProSol does not promise any number of orders or sales.`],
     ['Registration fee', `Paid once before going live; not refundable.${reg.waived ? ' Waived in full for this agreement — nothing was paid.' : ''} A discount must be paid back if the Company leaves before the minimum period.`],
     ['Monthly fee', `Paid in advance by the ${dayOf(c.due_day)} of each month. Unpaid ${grace} days after that, the Company may be hidden until paid. No refunds for part months.`],
     ['Platform fee', `Customers pay ${pkr(pf)} per order. The Company’s riders collect it for ProSol; the Company pays each month’s total by the ${dayOf(c.due_day)} of the next month, as per ProSol’s records.`],

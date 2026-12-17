@@ -1,3 +1,4 @@
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Aurora, OrbitMark, SplitText, DialogHost } from '@eon/ui/web'
 import { BarChart3, Bike, CircleAlert, Clock, Flame, PauseCircle, Wallet, ClipboardList, LifeBuoy, LogOut, Settings as Cog, Star, UtensilsCrossed, Users, WifiOff } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
@@ -102,9 +103,9 @@ function Authed({ userId }: { userId: string }) {
           {!phoneOk(state.r.phone) && page !== 'settings' && <div className="offline" role="alert" style={{ background: 'var(--coral-tint)', color: '#8E1B1F' }}>
             <CircleAlert size={16} aria-hidden /> Your phone number is missing or wrong, so riders and customers can’t call you.
             <button className="btn btn-sm btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => setPage('settings')}>Fix in Settings</button></div>}
-          <PaymentReminder />
-          <Readiness go={setPage} page={page} />
-          <Page onNewCount={setNewCount} />
+          <ErrorBoundary><PaymentReminder /></ErrorBoundary>
+          <ErrorBoundary><Readiness go={setPage} page={page} /></ErrorBoundary>
+          <ErrorBoundary resetKey={page}><Page onNewCount={setNewCount} /></ErrorBoundary>
         </main>
       </div>
     </RestaurantCtx.Provider>
