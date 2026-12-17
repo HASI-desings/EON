@@ -1,9 +1,10 @@
 # Manual check: installs a released Rider APK on an Android emulator, opens it, and saves the crash log + screenshots.
-name: Rider crash probe
+name: Android crash probe
 on:
   workflow_dispatch:
     inputs:
       tag: { description: 'Release tag', default: 'v1.0.19' }
+      app: { description: 'rider or customer', default: 'rider' }
 permissions: { contents: read }
 jobs:
   probe:
@@ -16,22 +17,23 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Get APK
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p EON-Rider.apk
+        run: gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p "EON-${{ inputs.app == 'customer' && 'Customer' || 'Rider' }}.apk" -O app.apk
       - name: Write probe script
         run: |
           cat > probe.sh <<'SH'
           set -x
+          PKG=pk.eon.${{ inputs.app }}
           mkdir -p out
-          adb install -r -g EON-Rider.apk
+          adb install -r -g app.apk
           adb logcat -c
-          adb shell monkey -p pk.eon.rider -c android.intent.category.LAUNCHER 1
+          adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
           sleep 45
           adb exec-out screencap -p > out/1-launch.png
-          adb shell pidof pk.eon.rider || echo "APP NOT RUNNING after launch"
-          adb shell am start -a android.intent.action.VIEW -d "eonrider://join?code=EON-AAAA-BBBB" pk.eon.rider
+          adb shell pidof $PKG || echo "APP NOT RUNNING after launch"
+          adb shell am start -a android.intent.action.VIEW -d "${{ inputs.app == 'customer' && 'eon://' || 'eonrider://join?code=EON-AAAA-BBBB' }}" $PKG
           sleep 20
           adb exec-out screencap -p > out/2-deeplink.png
-          adb shell pidof pk.eon.rider || echo "APP NOT RUNNING after deep link"
+          adb shell pidof $PKG || echo "APP NOT RUNNING after deep link"
           adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml out/ui.xml
           adb logcat -d -v time > out/logcat.txt
           grep -nE "FATAL|AndroidRuntime|ReactNativeJS|DEBUG   |libc    |Abort|crash|Exception" out/logcat.txt | grep -v "chatty" | head -300 || true
@@ -46,4 +48,4 @@ jobs:
           script: bash probe.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: rider-probe, path: out/ }
+        with: { name: ${{ inputs.app }}-probe, path: out/ }
