@@ -32,6 +32,7 @@ Deno.serve(handle(async (req, b) => {
   // ── restaurant + address (PostGIS) ──
   const ctx = await rpcOrThrow(sb, 'order_context', { p_restaurant: b.restaurant_id, p_address: b.address_id, p_user: user.id })
   need(ctx, 400, 'restaurant_or_address_not_found')
+  need(ctx.customer_phone && String(ctx.customer_name).trim().length >= 2, 400, 'profile_incomplete')
   need(ctx.in_radius, 400, 'outside_delivery_area')
   const now = new Date()
   let when = now
@@ -87,7 +88,10 @@ Deno.serve(handle(async (req, b) => {
   }
 
   // ── fees, promo, credit ──
-  const { data: fees } = await sb.from('fee_settings').select('*').eq('id', 1).single()
+  const [{ data: fees }, { data: rest }] = await Promise.all([
+    sb.from('fee_settings').select('*').eq('id', 1).single(),
+    sb.from('restaurants').select('free_delivery').eq('id', b.restaurant_id).single(),
+  ])
   let promo = null, promoId: string | null = null
   if (b.promo_code) {
     const p = await rpcOrThrow(sb, 'validate_promo', { p_code: String(b.promo_code).toUpperCase().slice(0, 30), p_restaurant: b.restaurant_id, p_user: user.id })
@@ -98,7 +102,7 @@ Deno.serve(handle(async (req, b) => {
   const f = fees as FeeSettings & { commission_marketplace_pct: number; commission_own_delivery_pct: number }
   const price = priceOrder({
     lines: priceLines, fees: { ...f, delivery_included_km: Number(f.delivery_included_km) }, distanceKm: Number(ctx.distance_km),
-    restaurantMinOrder: ctx.min_order, promo, creditAvailable: ctx.credit_balance, useCredit: !!b.use_credit,
+    restaurantMinOrder: ctx.min_order, freeDelivery: !!rest?.free_delivery, promo, creditAvailable: ctx.credit_balance, useCredit: !!b.use_credit,
   })
   need(price.meetsMinimum, 400, `below_minimum_order:${price.minOrder}`)
   if (promo && b.promo_code) need(price.discount > 0, 400, 'promo_min_order_not_met')

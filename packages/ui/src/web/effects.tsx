@@ -60,13 +60,14 @@ export function SpotlightCard({ children, className = '', style, onClick }: { ch
 
 export const Aurora = () => <div className="aurora" aria-hidden><span /><span /><span /></div>
 
-export function Magnet({ children, strength = 0.25 }: { children: ReactNode; strength?: number }) {
+/** Pulls its child gently toward the cursor. `max` caps the pull in px so it never drifts over neighbours. */
+export function Magnet({ children, strength = 0.25, max = 8, block }: { children: ReactNode; strength?: number; max?: number; block?: boolean }) {
   const x = useMotionValue(0), y = useMotionValue(0)
   const sx = useSpring(x, { stiffness: 300, damping: 20 }), sy = useSpring(y, { stiffness: 300, damping: 20 })
   const reduce = useReducedMotion()
   return (
-    <motion.div style={{ x: sx, y: sy, display: 'inline-block' }}
-      onMouseMove={(e) => { if (reduce) return; const r = e.currentTarget.getBoundingClientRect(); x.set((e.clientX - r.left - r.width / 2) * strength); y.set((e.clientY - r.top - r.height / 2) * strength) }}
+    <motion.div style={{ x: sx, y: sy, display: block ? 'block' : 'inline-block' }}
+      onMouseMove={(e) => { if (reduce) return; const r = e.currentTarget.getBoundingClientRect(); const c = (v: number) => Math.max(-max, Math.min(max, v)); x.set(c((e.clientX - r.left - r.width / 2) * strength)); y.set(c((e.clientY - r.top - r.height / 2) * strength)) }}
       onMouseLeave={() => { x.set(0); y.set(0) }}>
       {children}
     </motion.div>

@@ -55,3 +55,15 @@ describe('priceOrder', () => {
   it('empty cart has no platform fee', () => expect(priceOrder({ lines: [], fees, distanceKm: 1, restaurantMinOrder: 0 }).platformFee).toBe(0))
   it('formats rupees', () => expect(formatRs(1850)).toBe('Rs 1,850'))
 })
+
+describe('free delivery', () => {
+  it('charges no delivery fee but keeps the platform fee', () => {
+    const lines = [{ unitPrice: 500, qty: 1, addons: [] }]
+    const paid = priceOrder({ lines, fees: { ...fees, platform_fee: 20 }, distanceKm: 4, restaurantMinOrder: 0 })
+    const free = priceOrder({ lines, fees: { ...fees, platform_fee: 20 }, distanceKm: 4, restaurantMinOrder: 0, freeDelivery: true })
+    expect(paid.deliveryFee).toBeGreaterThan(0)
+    expect(free.deliveryFee).toBe(0)
+    expect(free.platformFee).toBe(20)
+    expect(free.total).toBe(520)
+  })
+})

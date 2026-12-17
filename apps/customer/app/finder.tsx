@@ -84,7 +84,7 @@ export default function Finder() {
                       <PressableScale onPress={() => router.push(`/restaurant/${r.restaurant.id}`)} accessibilityLabel={r.restaurant.name}>
                         <Card style={{ gap: 6 }}>
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size={17} weight="black">{r.restaurant.name}</Txt><Txt weight="bold">★ {r.restaurant.rating_avg.toFixed(1)}</Txt></View>
-                          <Txt size={13} color={colors.greenDeep} weight="bold">✓ {r.matchCount}/{sel.length} {t('matches')} · {r.restaurant.eta_min} {t('min')} · {formatRs(r.restaurant.delivery_fee)}</Txt>
+                          <Txt size={13} color={colors.greenDeep} weight="bold">✓ {r.matchCount}/{sel.length} {t('matches')} · {r.restaurant.eta_min} {t('min')} · {r.restaurant.delivery_fee === 0 ? t('freeDelivery') : formatRs(r.restaurant.delivery_fee)}</Txt>
                           {r.items.slice(0, 3).map((it) => <View key={it.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size={14} style={{ flex: 1 }}>{locale === 'ur' && it.name_ur ? it.name_ur : it.name}</Txt><Txt size={14} weight="semibold">{formatRs(it.price)}</Txt></View>)}
                         </Card>
                       </PressableScale>

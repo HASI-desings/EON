@@ -1,16 +1,13 @@
-import * as maplibregl from 'maplibre-gl'
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import L from 'leaflet'
 import { LocateFixed, MapPin } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-maplibregl.setWorkerUrl(workerUrl)
-
-const STYLE: maplibregl.StyleSpecification = {
-  version: 8,
-  sources: { carto: { type: 'raster', tileSize: 256, attribution: '© OpenStreetMap contributors © CARTO',
-    tiles: ['a', 'b', 'c', 'd'].map((s) => `https://${s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png`) } },
-  layers: [{ id: 'carto', type: 'raster', source: 'carto' }],
-}
+// Leaflet draws plain image tiles with the DOM — no WebGL/GPU needed, so the map shows on every PC
+// (MapLibre needs WebGL2 and stayed blank on machines whose graphics driver Chromium blocks).
+const TILES = [
+  { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', subdomains: 'abcd', attribution: '© OpenStreetMap contributors © CARTO' },
+  { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', subdomains: 'abc', attribution: '© OpenStreetMap contributors' },
+]
 
 /**
  * Looks a preset area up on OpenStreetMap (Nominatim) for its exact coordinates.
@@ -29,30 +26,38 @@ export async function geocodeArea(area: string, city: string): Promise<{ lat: nu
 /** Map with a draggable pin. Click anywhere or drag the pin to set the exact spot. */
 export function LocationPicker({ lat, lng, onChange, height = 260 }: { lat: number; lng: number; onChange: (p: { lat: number; lng: number }) => void; height?: number }) {
   const el = useRef<HTMLDivElement>(null)
-  const map = useRef<maplibregl.Map | null>(null), pin = useRef<maplibregl.Marker | null>(null)
+  const map = useRef<L.Map | null>(null), pin = useRef<L.Marker | null>(null)
   const cb = useRef(onChange); cb.current = onChange
   const [locating, setLocating] = useState(false)
 
   useEffect(() => {
     if (!el.current) return
-    const m = new maplibregl.Map({ container: el.current, style: STYLE, center: [lng, lat], zoom: 15, attributionControl: { compact: true } })
-    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
-    const dot = document.createElement('div') // MapLibre positions this with transform; the rotated drop shape lives inside
-    const shape = document.createElement('div'); shape.className = 'map-pin'; dot.appendChild(shape)
-    const mk = new maplibregl.Marker({ element: dot, draggable: true, anchor: 'bottom' }).setLngLat([lng, lat]).addTo(m)
-    const emit = (p: maplibregl.LngLat) => cb.current({ lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) })
-    mk.on('dragend', () => emit(mk.getLngLat()))
-    m.on('click', (e: maplibregl.MapMouseEvent) => { mk.setLngLat(e.lngLat); emit(e.lngLat) })
+    const m = L.map(el.current, { center: [lat, lng], zoom: 16, zoomControl: true, attributionControl: true })
+    m.attributionControl.setPrefix(false)
+    // Primary tiles; if they fail a few times (blocked network, outage) switch to the backup server once.
+    let which = 0, fails = 0
+    const layer = (i: number) => L.tileLayer(TILES[i].url, { subdomains: TILES[i].subdomains, attribution: TILES[i].attribution, maxZoom: 19, crossOrigin: false })
+    let tiles = layer(0).addTo(m)
+    const onErr = () => { if (which === 0 && ++fails >= 4) { which = 1; m.removeLayer(tiles); tiles = layer(1).addTo(m); tiles.on('tileerror', onErr) } }
+    tiles.on('tileerror', onErr)
+    const icon = L.divIcon({ className: 'map-pin-wrap', html: '<div class="map-pin"></div>', iconSize: [26, 34], iconAnchor: [13, 36] })
+    const mk = L.marker([lat, lng], { draggable: true, icon, keyboard: true, title: 'Drag to your door' }).addTo(m)
+    const emit = (p: L.LatLng) => cb.current({ lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) })
+    mk.on('dragend', () => emit(mk.getLatLng()))
+    m.on('click', (e: L.LeafletMouseEvent) => { mk.setLatLng(e.latlng); emit(e.latlng) })
+    // The picker often mounts inside an animating card; re-measure whenever its box changes size.
+    const ro = new ResizeObserver(() => m.invalidateSize())
+    ro.observe(el.current)
     map.current = m; pin.current = mk
-    return () => { m.remove(); map.current = null }
+    return () => { ro.disconnect(); m.remove(); map.current = null; pin.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Follow outside changes (preset picked, coordinates typed).
   useEffect(() => {
     const mk = pin.current, m = map.current; if (!mk || !m || !Number.isFinite(lat) || !Number.isFinite(lng)) return
-    const cur = mk.getLngLat()
-    if (Math.abs(cur.lat - lat) > 1e-6 || Math.abs(cur.lng - lng) > 1e-6) { mk.setLngLat([lng, lat]); m.easeTo({ center: [lng, lat], duration: 600 }) }
+    const cur = mk.getLatLng()
+    if (Math.abs(cur.lat - lat) > 1e-6 || Math.abs(cur.lng - lng) > 1e-6) { mk.setLatLng([lat, lng]); m.flyTo([lat, lng], Math.max(m.getZoom(), 15), { duration: 0.6 }) }
   }, [lat, lng])
 
   return (

@@ -20,7 +20,7 @@ export function Riders() {
 
   const load = useCallback(async () => {
     const [{ data: rs }, { data: due }] = await Promise.all([
-      sb.from('riders').select('*, rider_codes(expires_at, redeemed_at, revoked_at, code_hint, created_at)').eq('restaurant_id', r.id).order('created_at'),
+      sb.from('riders').select('*, rider_codes(expires_at, redeemed_at, revoked_at, code_hint, created_at)').eq('restaurant_id', r.id).is('revoked_at', null).order('created_at'),
       sb.from('orders').select('rider_id, total').eq('restaurant_id', r.id).eq('status', 'delivered').is('cash_handover_id', null).not('rider_id', 'is', null),
     ])
     setRiders(rs ?? [])
@@ -34,7 +34,6 @@ export function Riders() {
   async function act(f: () => Promise<unknown>) { setErr(''); try { await f(); await load() } catch (e) { setErr(errorText(e)) } }
 
   const status = (x: Rider) => {
-    if (x.revoked_at) return { t: 'Removed', bg: 'var(--coral-tint)', fg: '#8E1B1F' }
     if (x.joined_at) return { t: 'Active', bg: 'var(--green-tint)', fg: 'var(--green-deep)' }
     const live = (x.rider_codes ?? []).find((c: any) => !c.redeemed_at && !c.revoked_at && new Date(c.expires_at) > new Date())
     return live ? { t: 'Waiting to join', bg: 'var(--sunshine-tint)', fg: '#6B4A00' } : { t: 'Code expired', bg: '#F1ECE7', fg: 'var(--ink-soft)' }

@@ -108,12 +108,42 @@ export function useLive(tables: readonly LiveSpec[], reload: () => unknown, filt
 }
 
 /** Uploads an image to the public `media` bucket and returns its URL. */
+const EXT_TYPE: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
+
+/** Shrinks big photos to at most 1600 px and re-encodes them, so uploads are small and fast on shop Wi-Fi. */
+async function shrink(file: File, type: string): Promise<{ blob: Blob; type: string }> {
+  try {
+    const bmp = await createImageBitmap(file)
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height))
+    if (k === 1 && file.size < 900 * 1024) { bmp.close(); return { blob: file, type } }
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height); bmp.close()
+    const out = type === 'image/png' ? 'image/png' : 'image/webp'
+    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, out, 0.86))
+    return blob && blob.size < file.size ? { blob, type: out } : { blob: file, type }
+  } catch { return { blob: file, type } }
+}
+
+/**
+ * Uploads a picture to Storage and returns its public URL. Accepts files the OS sent without a type
+ * (it reads the extension), shrinks big photos, and retries twice on a dropped connection.
+ */
 export async function uploadImage(folder: string, file: File): Promise<string> {
-  if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) throw new Error('Pick a PNG, JPG or WebP picture.')
-  if (file.size > 5 * 1024 * 1024) throw new Error('That picture is over 5 MB. Pick a smaller one.')
-  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+  const type = file.type || EXT_TYPE[(file.name.split('.').pop() ?? '').toLowerCase()] || ''
+  if (!/^image\/(png|jpe?g|webp)$/.test(type)) throw new Error(/heic|heif/i.test(file.name + file.type) ? 'iPhone HEIC photos can’t be used. Export it as JPG first (Preview → File → Export → JPEG).' : 'Pick a JPG, PNG or WebP picture.')
+  if (file.size > 15 * 1024 * 1024) throw new Error('That picture is over 15 MB. Pick a smaller one.')
+  const { blob, type: outType } = await shrink(file, type)
+  if (blob.size > 5 * 1024 * 1024) throw new Error('That picture is over 5 MB. Pick a smaller one.')
+  const ext = outType === 'image/png' ? 'png' : outType === 'image/webp' ? 'webp' : 'jpg'
   const path = `${folder}/${crypto.randomUUID()}.${ext}`
-  const { error } = await sb.storage.from('media').upload(path, file, { contentType: file.type, upsert: false })
-  if (error) throw new Error(error.message)
-  return sb.storage.from('media').getPublicUrl(path).data.publicUrl
+  let last: unknown
+  for (let i = 0; i < 3; i++) {
+    const { error } = await sb.storage.from('media').upload(path, blob, { contentType: outType, upsert: false, cacheControl: '31536000' })
+    // A retry after a reply was lost finds the file already there: that's a success.
+    if (!error || (i > 0 && /exists|duplicate/i.test(error.message))) return sb.storage.from('media').getPublicUrl(path).data.publicUrl
+    last = error
+    if (/row-level|not allowed|unauthori|payload too large/i.test(error.message)) break // retrying won't help
+    await new Promise((r) => setTimeout(r, 800 * (i + 1)))
+  }
+  throw new Error((last as Error)?.message ?? 'Upload failed. Check your internet and try again.')
 }

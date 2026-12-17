@@ -184,10 +184,12 @@ jobs:
         run: |
           ls -la dist
           [ -n "$(ls dist 2>/dev/null)" ] || { echo "::error::no build artifacts"; exit 1; }
-          TAG="v0.1.${{ github.run_number }}"
+          TAG="v1.0.${{ github.run_number }}"
           SITE="https://eon-download.vercel.app"
           cat > notes.md <<NOTES
-          ## EON ${TAG}
+          ## EON v1.0 — Final (${TAG})
+
+          Customers sign in with Google · free delivery shows as “Free” · platform fee Rs 20.
 
           | Download | For |
           |---|---|
@@ -210,4 +212,4 @@ jobs:
           sed -i 's/^          //' notes.md
           # keep only the newest, fully-working release: remove every older release + its tag
           for t in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do gh release delete "$t" --yes --cleanup-tag; done
-          gh release create "$TAG" dist/* --target "${{ github.sha }}" --title "EON ${TAG}" --notes-file notes.md --latest
+          gh release create "$TAG" dist/* --target "${{ github.sha }}" --title "EON v1.0 — Final (${TAG})" --notes-file notes.md --latest

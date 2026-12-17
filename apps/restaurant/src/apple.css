@@ -116,7 +116,9 @@ table.t tr { transition: background .25s; } table.t tbody tr:hover { background:
 
 /* Map picker */
 .map-box { border-radius: var(--r-lg); overflow: hidden; border: 1px solid rgba(0,0,0,.08); box-shadow: var(--hair); }
-.map-locate { position: absolute; left: 10px; top: 10px; z-index: 2; }
+.map-locate { position: absolute; left: 54px; top: 10px; z-index: 500; }
+.map-pin-wrap { background: none; border: 0; }
+.map-box .leaflet-control-attribution { font-size: 10px; }
 .map-pin { width: 26px; height: 34px; background: var(--saffron); border: 3px solid #fff; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 6px 14px rgba(0,0,0,.25); cursor: grab; }
 
 /* Orders board: always fits the window — no cut-off column on the right. */
@@ -151,3 +153,18 @@ table.t tr { transition: background .25s; } table.t tbody tr:hover { background:
 .swatch.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
 .kanban .col { min-height: 180px; }
 .pic-drop { max-height: 200px; }
+
+/* Photo upload: local preview dims, shimmer sweeps across and a ring spins until the file is stored. */
+.thumb { position: relative; width: 72px; height: 72px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; background: var(--saffron-tint); flex: none; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter .3s, transform .3s; }
+.thumb.uploading img, .pic-drop.uploading { filter: saturate(.6) brightness(.85); }
+.thumb.uploading img { transform: scale(1.04); }
+.thumb.uploading::after, .pic-drop.uploading::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.55) 50%, transparent 80%); background-size: 220% 100%; animation: sweep 1.1s linear infinite; pointer-events: none; }
+.thumb-spin { position: absolute; width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(255,255,255,.45); border-top-color: #fff; animation: spin .7s linear infinite; z-index: 1; }
+@keyframes sweep { from { background-position: 120% 0 } to { background-position: -120% 0 } }
+.pic-drop.uploading { cursor: progress; }
+.pic-drop .thumb-spin { width: 34px; height: 34px; }
+/* Menu skeleton */
+.skel { position: relative; overflow: hidden; background: rgba(0,0,0,.06); border-radius: 10px; }
+.skel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.7) 50%, transparent 80%); background-size: 220% 100%; animation: sweep 1.3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .skel::after, .thumb.uploading::after, .pic-drop.uploading::after { animation: none; } }

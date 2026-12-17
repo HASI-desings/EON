@@ -35,6 +35,8 @@ export interface PriceInput {
   fees: FeeSettings
   distanceKm: number
   restaurantMinOrder: number
+  /** The restaurant delivers for free: delivery fee is Rs 0. */
+  freeDelivery?: boolean
   promo?: Promo | null
   creditAvailable?: number
   useCredit?: boolean
@@ -56,7 +58,7 @@ export function priceOrder(i: PriceInput): PriceResult {
     if (l.unitPrice < 0 || l.addons.some((a) => a.price < 0 || a.qty < 0)) throw new Error('Invalid price')
   }
   const subtotal = i.lines.reduce((a, l) => a + lineTotal(l), 0)
-  const dFee = deliveryFee(i.distanceKm, i.fees)
+  const dFee = i.freeDelivery ? 0 : deliveryFee(i.distanceKm, i.fees)
   const platformFee = subtotal > 0 ? i.fees.platform_fee : 0
   const discount = promoDiscount(subtotal, i.promo)
   const beforeCredit = subtotal + dFee + platformFee - discount

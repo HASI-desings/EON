@@ -1,6 +1,6 @@
 import { DAY_NAMES, formatRs } from '@eon/shared'
 import { SpotlightCard } from '@eon/ui/web'
-import { CircleAlert, CircleCheck, Crown, ImagePlus, Plus, Trash2 } from 'lucide-react'
+import { CircleAlert, CircleCheck, Crown, ImagePlus, Loader2, Phone, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
 import { errorText, fn, rpc, sb, uploadImage, useLive } from '../lib/sb'
@@ -20,13 +20,17 @@ export function Settings() {
   async function flags(p: { p_busy?: boolean; p_paused?: boolean }) {
     try { await rpc('set_restaurant_flags', { p_restaurant: r.id, p_busy: p.p_busy ?? null, p_paused: p.p_paused ?? null }); await reload() } catch (e) { setErr(errorText(e)) }
   }
+  async function freeDelivery() {
+    setErr('')
+    const { error } = await sb.from('restaurants').update({ free_delivery: !r.free_delivery, updated_at: new Date().toISOString() }).eq('id', r.id)
+    if (error) setErr(errorText(error)); else reload()
+  }
   async function save() {
     setErr(''); setMsg('')
-    const bad = checkRestaurant({ name: f.name, phone: f.phone, min_order: f.min_order, prep_time_min: f.prep_time_min, delivery_radius_m: f.delivery_radius_m })
-    if (!phoneOk(f.phone)) { setErr('Enter your restaurant’s phone number, like 0300 1234567 — riders and customers call this number.'); return }
+    const bad = checkRestaurant({ name: f.name, min_order: f.min_order, prep_time_min: f.prep_time_min, delivery_radius_m: f.delivery_radius_m })
     if (bad) { setErr(bad); return }
     const { error } = await sb.from('restaurants').update({
-      name: f.name, phone: f.phone, description: f.description, min_order: Number(f.min_order), prep_time_min: Number(f.prep_time_min),
+      name: f.name, description: f.description, min_order: Number(f.min_order), prep_time_min: Number(f.prep_time_min),
       delivery_radius_m: Number(f.delivery_radius_m), hours: f.hours, auto_print: f.auto_print, updated_at: new Date().toISOString(),
     }).eq('id', r.id)
     if (error) setErr(errorText(error)); else { setMsg('Saved'); reload() }
@@ -37,10 +41,12 @@ export function Settings() {
     <div>
       <PageHead title="Settings" />
       <div className="page" style={{ display: 'grid', gap: 14, maxWidth: 980 }}>
+        <PhoneCard />
         <div className="card" style={{ padding: 18 }}>
           <b>Right now</b>
           <div className="row between" style={{ marginTop: 12 }}><div><b>Busy mode</b><div className="muted" style={{ fontSize: 14 }}>Customers see longer delivery times.</div></div><button className={`toggle ${r.is_busy ? 'on' : ''}`} role="switch" aria-checked={r.is_busy} aria-label="Busy mode" onClick={() => flags({ p_busy: !r.is_busy })} /></div>
           <div className="row between" style={{ marginTop: 12 }}><div><b>Pause new orders</b><div className="muted" style={{ fontSize: 14 }}>You disappear from EON until you resume.</div></div><button className={`toggle ${r.is_paused ? 'on' : ''}`} role="switch" aria-checked={r.is_paused} aria-label="Pause new orders" onClick={() => flags({ p_paused: !r.is_paused })} /></div>
+          {role !== 'cashier' && <div className="row between" style={{ marginTop: 12 }}><div><b>Free delivery</b><div className="muted" style={{ fontSize: 14 }}>Customers pay no delivery charge — orders show delivery as “Free”.</div></div><button className={`toggle ${r.free_delivery ? 'on' : ''}`} role="switch" aria-checked={!!r.free_delivery} aria-label="Free delivery" onClick={freeDelivery} /></div>}
           <div className="row between" style={{ marginTop: 12 }}><div><b>Auto-print receipt on accept</b><div className="muted" style={{ fontSize: 14 }}>Uses your default 80 mm printer.</div></div><button className={`toggle ${f.auto_print ? 'on' : ''}`} role="switch" aria-checked={!!f.auto_print} aria-label="Auto print" onClick={() => setF({ ...f, auto_print: !f.auto_print })} /></div>
         </div>
         {isOwner && <Pictures />}
@@ -48,7 +54,6 @@ export function Settings() {
           <b>Restaurant</b>
           <div className="grid2" style={{ marginTop: 12 }}>
             <div><label className="label" htmlFor="sn">Name</label><input id="sn" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-            <div><label className="label" htmlFor="sp">Phone</label><input id="sp" className="input" value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
             <div><label className="label" htmlFor="sm">Minimum order (Rs)</label><input id="sm" className="input" type="number" min={0} value={f.min_order} onChange={(e) => setF({ ...f, min_order: e.target.value })} /></div>
             <div><label className="label" htmlFor="st">Usual prep time (min)</label><input id="st" className="input" type="number" min={5} max={120} value={f.prep_time_min} onChange={(e) => setF({ ...f, prep_time_min: e.target.value })} /></div>
             <div><label className="label" htmlFor="sr">Delivery radius (km)</label><input id="sr" className="input" type="number" inputMode="decimal" step={0.5} value={Number.isFinite(Number(f.delivery_radius_m)) && f.delivery_radius_m !== '' ? f.delivery_radius_m / 1000 : ''} onChange={(e) => setF({ ...f, delivery_radius_m: e.target.value === '' ? '' : Math.round(Number(e.target.value) * 1000) })} /></div>
@@ -68,6 +73,35 @@ export function Settings() {
         {isOwner && <Staff />}
       </div>
     </div>
+  )
+}
+
+/** The number riders and customers call. First thing on the page, and any staff member on shift can fix it. */
+function PhoneCard() {
+  const { r, reload } = useRestaurant()
+  const [v, setV] = useState(r.phone ?? ''), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [err, setErr] = useState('')
+  useEffect(() => { setV(r.phone ?? '') }, [r.phone])
+  const ok = phoneOk(r.phone), changed = v.trim() !== (r.phone ?? '')
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setErr(''); setMsg('')
+    if (!phoneOk(v)) { setErr('Enter a number people can dial, like 0300 1234567 or 0542 123456.'); return }
+    setBusy(true)
+    try { await rpc('set_restaurant_phone', { p_restaurant: r.id, p_phone: v.trim() }); await reload(); setMsg('Saved — riders and customers will call this number.') }
+    catch (x) { setErr(errorText(x)) } finally { setBusy(false) }
+  }
+  return (
+    <form id="phone" className="card" onSubmit={save} style={{ padding: 18, border: ok ? undefined : '2px solid var(--coral, #E5484D)' }}>
+      <div className="row between"><b className="row" style={{ gap: 8 }}><Phone size={18} aria-hidden /> Active phone number</b>
+        {ok ? <span className="chip" style={{ background: 'var(--green-tint)', color: 'var(--green-deep)' }}><CircleCheck size={13} aria-hidden /> Working</span>
+          : <span className="chip" style={{ background: 'var(--coral-tint)', color: '#8E1B1F' }}><CircleAlert size={13} aria-hidden /> Missing or wrong</span>}</div>
+      <p className="muted" style={{ margin: '6px 0 12px', fontSize: 14 }}>The number on duty right now. Riders and customers tap it to call you — change it whenever a different phone is at the counter.</p>
+      <div className="row" style={{ gap: 10 }}>
+        <input className="input tabular" style={{ flex: 1, fontSize: 18, letterSpacing: '.02em' }} inputMode="tel" autoComplete="tel" placeholder="0300 1234567" aria-label="Active phone number" maxLength={16}
+          value={v} onChange={(e) => { setV(e.target.value.replace(/[^\d+\s-]/g, '')); setMsg('') }} />
+        <button className="btn btn-primary" disabled={busy || !changed} style={{ minWidth: 120 }}>{busy ? <><Loader2 size={16} className="spin" aria-hidden /> Saving</> : 'Save number'}</button>
+      </div>
+      {(err || msg) && <div className={err ? 'err' : 'chip'} role="status" style={{ marginTop: 10, ...(msg ? { background: 'var(--green-tint)', color: 'var(--green-deep)', padding: 10 } : {}) }}>{err ? <><CircleAlert size={16} aria-hidden />{err}</> : <><CircleCheck size={16} aria-hidden />{msg}</>}</div>}
+    </form>
   )
 }
 
@@ -116,16 +150,18 @@ function Staff() {
 /** Background (cover) and logo pictures customers see on the restaurant's page and card. Saved the moment they upload. */
 function Pictures() {
   const { r, reload } = useRestaurant()
-  const [busy, setBusy] = useState(''), [err, setErr] = useState('')
+  const [busy, setBusy] = useState(''), [preview, setPreview] = useState(''), [err, setErr] = useState('')
   async function put(kind: 'cover_url' | 'logo_url', file?: File | null) {
-    if (!file) return
+    if (!file || busy) return
     setErr(''); setBusy(kind)
+    const local = URL.createObjectURL(file); setPreview(local)
     try {
       const url = await uploadImage(`restaurants/${r.id}`, file)
+      await new Promise<void>((res) => { const im = new Image(); im.onload = im.onerror = () => res(); im.src = url })
       const { error } = await sb.from('restaurants').update({ [kind]: url, updated_at: new Date().toISOString() }).eq('id', r.id)
       if (error) throw error
       await reload()
-    } catch (e) { setErr(errorText(e)) } finally { setBusy('') }
+    } catch (e) { setErr(errorText(e)) } finally { setBusy(''); setPreview(''); URL.revokeObjectURL(local) }
   }
   async function clear(kind: 'cover_url' | 'logo_url') {
     setErr('')
@@ -135,10 +171,11 @@ function Pictures() {
   const Slot = ({ kind, title, hint, wide }: { kind: 'cover_url' | 'logo_url'; title: string; hint: string; wide?: boolean }) => (
     <div>
       <div className="label">{title}</div>
-      <label className="pic-drop" style={{ aspectRatio: wide ? '16 / 7' : '1 / 1', backgroundImage: r[kind] ? `url(${r[kind]})` : undefined }}>
-        <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { put(kind, e.target.files?.[0]); e.target.value = '' }} />
-        {!r[kind] && <span className="row muted"><ImagePlus size={18} aria-hidden /> {busy === kind ? 'Uploading…' : 'Choose a picture'}</span>}
-        {r[kind] && <span className="pic-change">{busy === kind ? 'Uploading…' : 'Change'}</span>}
+      <label className={`pic-drop ${busy === kind ? 'uploading' : ''}`} aria-busy={busy === kind} style={{ aspectRatio: wide ? '16 / 7' : '1 / 1', backgroundImage: busy === kind && preview ? `url(${preview})` : r[kind] ? `url(${r[kind]})` : undefined }}>
+        <input type="file" accept="image/png,image/jpeg,image/webp,.jpg,.jpeg,.png,.webp" hidden disabled={!!busy} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; put(kind, file) }} />
+        {busy === kind && <span className="thumb-spin" aria-hidden />}
+        {!r[kind] && busy !== kind && <span className="row muted"><ImagePlus size={18} aria-hidden /> Choose a picture</span>}
+        {(r[kind] || busy === kind) && <span className="pic-change">{busy === kind ? 'Uploading…' : 'Change'}</span>}
       </label>
       <div className="row between" style={{ marginTop: 6 }}><span className="muted" style={{ fontSize: 13 }}>{hint}</span>
         {r[kind] && <button className="btn btn-ghost btn-sm" onClick={() => clear(kind)}>Remove</button>}</div>
@@ -148,8 +185,8 @@ function Pictures() {
     <div className="card" style={{ padding: 18 }}>
       <b>Pictures customers see</b>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2.2fr) minmax(0,1fr)', gap: 16, marginTop: 12 }}>
-        <Slot kind="cover_url" title="Background picture" hint="Shown behind your name on your page and card. Wide photo, under 5 MB." wide />
-        <Slot kind="logo_url" title="Logo" hint="Square, under 5 MB." />
+        <Slot kind="cover_url" title="Background picture" hint="Shown behind your name on your page and card. Wide photo works best." wide />
+        <Slot kind="logo_url" title="Logo" hint="Square works best." />
       </div>
       {err && <div className="err" role="alert" style={{ marginTop: 10 }}><CircleAlert size={16} aria-hidden />{err}</div>}
     </div>

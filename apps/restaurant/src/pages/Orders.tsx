@@ -167,7 +167,7 @@ function OrderDrawer({ o, riders, onClose, onChanged }: { o: Order; riders: any[
               <span className="tabular">{formatRs(i.line_total)}</span>
             </div>))}
           <hr style={{ border: 0, borderTop: '1px solid var(--line)' }} />
-          <Line k="Subtotal" v={o.subtotal} /><Line k="Delivery" v={o.delivery_fee} /><Line k="Platform fee" v={o.platform_fee} />
+          <Line k="Subtotal" v={o.subtotal} /><Line k="Delivery" v={o.delivery_fee} free /><Line k="Platform fee" v={o.platform_fee} />
           {o.discount > 0 && <Line k="Discount" v={-o.discount} />}{o.credit_used > 0 && <Line k="EON credit" v={-o.credit_used} />}
           <div className="row between" style={{ fontWeight: 800, fontSize: 18, marginTop: 6 }}><span>Rider collects (cash)</span><span className="tabular">{formatRs(o.total)}</span></div>
         </div>
@@ -216,4 +216,4 @@ function OrderDrawer({ o, riders, onClose, onChanged }: { o: Order; riders: any[
     </>
   )
 }
-const Line = ({ k, v }: { k: string; v: number }) => <div className="row between muted" style={{ fontSize: 14 }}><span>{k}</span><span className="tabular">{v < 0 ? `−${formatRs(-v)}` : formatRs(v)}</span></div>
+const Line = ({ k, v, free }: { k: string; v: number; free?: boolean }) => <div className="row between muted" style={{ fontSize: 14 }}><span>{k}</span><span className="tabular" style={free && v === 0 ? { color: 'var(--green-deep, #0f7a4a)', fontWeight: 700 } : undefined}>{free && v === 0 ? 'Free' : v < 0 ? `−${formatRs(-v)}` : formatRs(v)}</span></div>

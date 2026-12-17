@@ -25,7 +25,7 @@ export function receiptHtml(o: any, items: any[], restaurantName: string) {
     <table>${lines}</table><hr>
     <table>
       <tr><td>Subtotal</td><td class="r">${formatRs(o.subtotal)}</td></tr>
-      <tr><td>Delivery</td><td class="r">${formatRs(o.delivery_fee)}</td></tr>
+      <tr><td>Delivery</td><td class="r">${o.delivery_fee === 0 ? 'Free' : formatRs(o.delivery_fee)}</td></tr>
       <tr><td>Platform fee</td><td class="r">${formatRs(o.platform_fee)}</td></tr>
       ${o.discount ? `<tr><td>Discount</td><td class="r">−${formatRs(o.discount)}</td></tr>` : ''}
       ${o.credit_used ? `<tr><td>EON credit</td><td class="r">−${formatRs(o.credit_used)}</td></tr>` : ''}

@@ -3,6 +3,7 @@ export type Locale = 'en' | 'ur'
 export const isRTL = (l: Locale) => l === 'ur'
 
 const en = {
+  googleTitle: 'Welcome to EON', googleBody: 'Sign in with your Google account to order from Narowal, Shakargarh and Zafarwal’s best kitchens.', googleBtn: 'Continue with Google', signingIn: 'Signing you in…', googleNoPlay: 'Google Play services is missing or out of date on this phone. Update it from the Play Store and try again.', googleSetup: 'Google sign-in isn’t set up for this version of the app. Please install the latest EON app.', googleFailed: 'Google sign-in didn’t finish. Please try again.', legalNote: 'By continuing you agree to our privacy policy.', profileTitle: 'Complete your profile', profileBody: 'Riders and restaurants use this to reach you about your order.', fullName: 'Full name', mobile: 'Mobile number', changePhoto: 'Change photo', uploading: 'Uploading…', phoneTaken: 'This number is already used by another EON account.', nameShort: 'Enter your name (at least 2 letters).', otherAccount: 'Use another Google account', photoFailed: 'The photo didn’t upload. Check your internet and try again.', photoPermission: 'Allow photo access in Settings to choose a picture.', saving: 'Saving…', saved: 'Saved', signOut: 'Sign out',
   appTagline: 'Narowal ki apni app',
   chooseLanguage: 'Choose your language', continue: 'Continue', next: 'Next', skip: 'Skip', back: 'Back', done: 'Done', save: 'Save', cancel: 'Cancel', retry: 'Try again', close: 'Close', confirm: 'Confirm', loading: 'Loading…', search: 'Search', seeAll: 'See all', edit: 'Edit', remove: 'Remove', add: 'Add', yes: 'Yes', no: 'No',
   intro1Title: 'Food from Narowal’s best kitchens', intro1Body: 'Karahi, burgers, mithai — from restaurants you already love.',
@@ -21,7 +22,7 @@ const en = {
   martTeaser: 'Groceries, sabzi and pharmacy — delivered in minutes.', servicesTeaser: 'Plumbers, electricians and more — name your price.',
   finderButton: 'Not sure what to eat?', finderButtonSub: 'Ask the Food Finder',
   featured: 'Featured', topRated: 'Top rated', nearYou: 'Near you', fastDelivery: 'Fast delivery', deals: 'Deals', orderAgain: 'Order again',
-  open: 'Open', closed: 'Closed', busy: 'Busy', min: 'min', deliveryFee: 'Delivery fee', freeDelivery: 'Free delivery', reviews: 'reviews', minOrder: 'Min. order',
+  open: 'Open', closed: 'Closed', busy: 'Busy', min: 'min', deliveryFee: 'Delivery fee', freeDelivery: 'Free delivery', free: 'Free', reviews: 'reviews', minOrder: 'Min. order',
   searchPlaceholder: 'Search restaurants or dishes', recentSearches: 'Recent searches', clear: 'Clear', filters: 'Filters', cuisine: 'Cuisine', rating: 'Rating', priceLevel: 'Price', deliveryTime: 'Delivery time', offers: 'Offers', apply: 'Apply', noResults: 'Nothing found. Try another word.',
   menu: 'Menu', info: 'Info', hours: 'Opening hours', popular: 'Popular', soldOut: 'Sold out', favorite: 'Favorite', ratingBreakdown: 'Ratings',
   size: 'Size', addons: 'Add-ons', spice: 'Spice level', mild: 'Mild', medium: 'Medium', hot: 'Hot', instructions: 'Special instructions', instructionsPlaceholder: 'e.g. less oil', addToCart: 'Add to cart',
@@ -47,6 +48,7 @@ const en = {
 export type I18nKey = keyof typeof en
 
 const ur: Record<I18nKey, string> = {
+  googleTitle: 'EON میں خوش آمدید', googleBody: 'نارووال، شکرگڑھ اور ظفروال کے بہترین کچنز سے آرڈر کرنے کے لیے اپنے گوگل اکاؤنٹ سے سائن ان کریں۔', googleBtn: 'گوگل کے ساتھ جاری رکھیں', signingIn: 'سائن ان ہو رہا ہے…', googleNoPlay: 'اس فون پر گوگل پلے سروسز موجود نہیں یا پرانی ہیں۔ پلے اسٹور سے اپ ڈیٹ کریں اور دوبارہ کوشش کریں۔', googleSetup: 'ایپ کے اس ورژن میں گوگل سائن ان سیٹ نہیں ہے۔ براہ کرم تازہ ترین EON ایپ انسٹال کریں۔', googleFailed: 'گوگل سائن ان مکمل نہیں ہوا۔ دوبارہ کوشش کریں۔', legalNote: 'جاری رکھ کر آپ ہماری پرائیویسی پالیسی سے اتفاق کرتے ہیں۔', profileTitle: 'اپنی پروفائل مکمل کریں', profileBody: 'رائیڈر اور ریستوران آپ کے آرڈر کے لیے اسی سے رابطہ کریں گے۔', fullName: 'پورا نام', mobile: 'موبائل نمبر', changePhoto: 'تصویر بدلیں', uploading: 'اپ لوڈ ہو رہا ہے…', phoneTaken: 'یہ نمبر پہلے ہی کسی اور EON اکاؤنٹ میں استعمال ہو رہا ہے۔', nameShort: 'اپنا نام لکھیں (کم از کم 2 حروف)۔', otherAccount: 'دوسرا گوگل اکاؤنٹ استعمال کریں', photoFailed: 'تصویر اپ لوڈ نہیں ہوئی۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔', photoPermission: 'تصویر چننے کے لیے سیٹنگز میں فوٹو کی اجازت دیں۔', saving: 'محفوظ ہو رہا ہے…', saved: 'محفوظ ہو گیا', signOut: 'سائن آؤٹ',
   appTagline: 'نارووال کی اپنی ایپ',
   chooseLanguage: 'اپنی زبان منتخب کریں', continue: 'جاری رکھیں', next: 'آگے', skip: 'چھوڑیں', back: 'واپس', done: 'مکمل', save: 'محفوظ کریں', cancel: 'منسوخ', retry: 'دوبارہ کوشش کریں', close: 'بند کریں', confirm: 'تصدیق', loading: 'لوڈ ہو رہا ہے…', search: 'تلاش', seeAll: 'سب دیکھیں', edit: 'ترمیم', remove: 'ہٹائیں', add: 'شامل کریں', yes: 'ہاں', no: 'نہیں',
   intro1Title: 'نارووال کے بہترین کچن کا کھانا', intro1Body: 'کڑاہی، برگر، مٹھائی — آپ کے پسندیدہ ریستورانوں سے۔',
@@ -65,7 +67,7 @@ const ur: Record<I18nKey, string> = {
   martTeaser: 'گروسری، سبزی اور فارمیسی — منٹوں میں۔', servicesTeaser: 'پلمبر، الیکٹریشن اور مزید — اپنی قیمت لگائیں۔',
   finderButton: 'کیا کھائیں، سمجھ نہیں آ رہا؟', finderButtonSub: 'فوڈ فائنڈر سے پوچھیں',
   featured: 'نمایاں', topRated: 'بہترین ریٹنگ', nearYou: 'آپ کے قریب', fastDelivery: 'تیز ڈیلیوری', deals: 'ڈیلز', orderAgain: 'دوبارہ آرڈر',
-  open: 'کھلا', closed: 'بند', busy: 'مصروف', min: 'منٹ', deliveryFee: 'ڈیلیوری فیس', freeDelivery: 'مفت ڈیلیوری', reviews: 'ریویوز', minOrder: 'کم از کم آرڈر',
+  open: 'کھلا', closed: 'بند', busy: 'مصروف', min: 'منٹ', deliveryFee: 'ڈیلیوری فیس', freeDelivery: 'مفت ڈیلیوری', free: 'مفت', reviews: 'ریویوز', minOrder: 'کم از کم آرڈر',
   searchPlaceholder: 'ریستوران یا ڈش تلاش کریں', recentSearches: 'حالیہ تلاش', clear: 'صاف کریں', filters: 'فلٹرز', cuisine: 'کھانے کی قسم', rating: 'ریٹنگ', priceLevel: 'قیمت', deliveryTime: 'ڈیلیوری وقت', offers: 'آفرز', apply: 'لاگو کریں', noResults: 'کچھ نہیں ملا۔ کوئی اور لفظ آزمائیں۔',
   menu: 'مینو', info: 'معلومات', hours: 'اوقات', popular: 'مقبول', soldOut: 'ختم', favorite: 'پسندیدہ', ratingBreakdown: 'ریٹنگز',
   size: 'سائز', addons: 'اضافی', spice: 'مرچ', mild: 'ہلکی', medium: 'درمیانی', hot: 'تیز', instructions: 'خصوصی ہدایات', instructionsPlaceholder: 'مثلاً کم تیل', addToCart: 'کارٹ میں ڈالیں',

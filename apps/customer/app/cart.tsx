@@ -12,7 +12,7 @@ const SLOTS = [0, 60, 120, 180] // minutes from now; 0 = deliver now
 
 export default function CartScreen() {
   const { t } = useI18n(), router = useRouter(), { cart, place, setQty, clear } = useStore()
-  const [fees, setFees] = useState<FeeSettings | null>(null), [km, setKm] = useState(0), [credit, setCredit] = useState(0)
+  const [fees, setFees] = useState<FeeSettings | null>(null), [km, setKm] = useState(0), [free, setFree] = useState(false), [credit, setCredit] = useState(0)
   const [code, setCode] = useState(''), [promo, setPromo] = useState<(Promo & { code: string }) | null>(null), [promoErr, setPromoErr] = useState('')
   const [useCredit, setUseCredit] = useState(false), [noteR, setNoteR] = useState(''), [noteD, setNoteD] = useState(''), [slot, setSlot] = useState(0)
   const [busy, setBusy] = useState(false), [err, setErr] = useState('')
@@ -24,13 +24,13 @@ export default function CartScreen() {
   }, [])
   useEffect(() => {
     if (!cart || !place) return
-    rpc<any[]>('discover_restaurants', { p_lat: place.lat, p_lng: place.lng }).then((rows) => { const r = rows.find((x) => x.id === cart.restaurant_id); setKm(r && r.delivers !== false ? Number(r.distance_km) : -1) }).catch(() => {})
+    rpc<any[]>('discover_restaurants', { p_lat: place.lat, p_lng: place.lng }).then((rows) => { const r = rows.find((x) => x.id === cart.restaurant_id); setKm(r && r.delivers !== false ? Number(r.distance_km) : -1); setFree(!!r?.free_delivery) }).catch(() => {})
   }, [cart?.restaurant_id, place?.lat, place?.lng])
 
   const price = useMemo(() => cart && fees ? priceOrder({
     lines: cart.lines.map((l) => ({ unitPrice: l.unit, qty: l.qty, addons: l.addons.map((a) => ({ price: a.price, qty: a.qty })) })),
-    fees, distanceKm: Math.max(0, km), restaurantMinOrder: cart.min_order, promo, creditAvailable: credit, useCredit,
-  }) : null, [cart, fees, km, promo, credit, useCredit])
+    fees, distanceKm: Math.max(0, km), restaurantMinOrder: cart.min_order, freeDelivery: free, promo, creditAvailable: credit, useCredit,
+  }) : null, [cart, fees, km, free, promo, credit, useCredit])
 
   async function applyPromo() {
     setPromoErr('')
@@ -113,7 +113,7 @@ export default function CartScreen() {
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Banknote color={colors.greenDeep} /><Txt weight="bold">{t('payment')}: {t('cod')}</Txt></View>
           {price && <>
             <Row k={t('subtotal')} v={formatRs(price.subtotal)} />
-            <Row k={t('deliveryFee')} v={formatRs(price.deliveryFee)} />
+            <Row k={t('deliveryFee')} v={price.deliveryFee === 0 ? t('free') : formatRs(price.deliveryFee)} green={price.deliveryFee === 0} />
             <Row k={t('platformFee')} v={formatRs(price.platformFee)} />
             {price.discount > 0 && <Row k={t('discount')} v={`− ${formatRs(price.discount)}`} green />}
             {price.creditUsed > 0 && <Row k={t('credit')} v={`− ${formatRs(price.creditUsed)}`} green />}

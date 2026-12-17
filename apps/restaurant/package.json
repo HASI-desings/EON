@@ -1,7 +1,7 @@
 {
   "name": "@eon/restaurant",
   "productName": "EON Restaurant",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "EON Restaurant — orders, riders and menu for EON partner kitchens",
   "author": "EON",
@@ -26,13 +26,14 @@
     "@supabase/supabase-js": "2.120.0",
     "electron-updater": "^6.8.11",
     "framer-motion": "^15.0.2",
+    "leaflet": "^1.9.4",
     "lucide-react": "^1.91.0",
-    "maplibre-gl": "^6.22.0",
     "qrcode": "1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@types/leaflet": "^1.9.23",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.2",

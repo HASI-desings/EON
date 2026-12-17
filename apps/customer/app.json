@@ -10,7 +10,7 @@
     "backgroundColor": "#FFF8F1",
     "android": {
       "package": "pk.eon.customer",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "../../assets/brand/adaptive-foreground.png",
         "backgroundColor": "#FFF8F1"
@@ -31,9 +31,9 @@
       [
         "expo-splash-screen",
         {
-          "image": "../../assets/brand/splash.png",
-          "imageWidth": 200,
-          "backgroundColor": "#FFF8F1"
+          "image": "../../assets/brand/splash-intro.png",
+          "imageWidth": 1,
+          "backgroundColor": "#FF7A1A"
         }
       ],
       [
@@ -56,14 +56,28 @@
           }
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.1018509798176-kj2mf9pume9nsqj5j3g1rc5km1733rb1"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "EON uses your photos only when you choose a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
     },
     "ios": {
       "bundleIdentifier": "pk.eon.customer",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "supportsTablet": false,
       "requireFullScreen": true,
       "config": {
@@ -129,6 +143,22 @@
           },
           {
             "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeOtherUserContent",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeEmailAddress",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePhotosorVideos",
             "NSPrivacyCollectedDataTypeLinked": true,
             "NSPrivacyCollectedDataTypeTracking": false,
             "NSPrivacyCollectedDataTypePurposes": [

@@ -53,8 +53,7 @@ export function Login() {
           <label className="label" htmlFor="pw">Password</label>
           <input id="pw" className="input" type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={mode === 'up' ? 8 : undefined} required value={f.password} onChange={set('password')} />
           {err && <div className="err" role="alert" style={{ marginTop: 14 }}><CircleAlert size={16} aria-hidden />{err}</div>}
-          <div style={{ marginTop: 18 }}><Magnet><button className="btn btn-primary" disabled={busy} style={{ width: 340 }}>{busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create restaurant'}</button></Magnet></div>
-          {mode === 'in' && <p className="muted" style={{ fontSize: 13, marginTop: 14 }}>Demo: burger-junction@eon-demo.pk · EonDemo#2026</p>}
+          <div style={{ marginTop: 18 }}><Magnet strength={0.08} max={3} block><button className="btn btn-primary" disabled={busy} style={{ width: '100%' }}>{busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create restaurant'}</button></Magnet></div>
         </form>
       </div>
     </div>

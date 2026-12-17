@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { CircleAlert, ImagePlus, Pencil, Plus, Tag, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
-import { errorText, rpc, sb, useLive } from '../lib/sb'
+import { errorText, rpc, sb, uploadImage, useLive } from '../lib/sb'
 
 type Group = { id: 'fast_food' | 'desi' | 'dessert'; name_en: string }
 type DT = { id: string; group_id: string; name_en: string }
@@ -16,7 +16,7 @@ export function Menu() {
   const [items, setItems] = useState<any[]>([])
   const [groups, setGroups] = useState<Group[]>([]), [types, setTypes] = useState<DT[]>([])
   const [edit, setEdit] = useState<any | null>(null)
-  const [err, setErr] = useState('')
+  const [err, setErr] = useState(''), [loaded, setLoaded] = useState(false)
 
   const load = useCallback(async () => {
     const [c, i, g, t] = await Promise.all([
@@ -25,7 +25,7 @@ export function Menu() {
       sb.from('dish_groups').select('id, name_en').order('sort'),
       sb.from('dish_types').select('id, group_id, name_en').eq('active', true).order('sort'),
     ])
-    setCats(c.data ?? []); setItems(i.data ?? []); setGroups((g.data ?? []) as Group[]); setTypes(t.data ?? [])
+    setCats(c.data ?? []); setItems(i.data ?? []); setGroups((g.data ?? []) as Group[]); setTypes(t.data ?? []); setLoaded(true)
   }, [r.id])
   useEffect(() => { load() }, [load])
   useLive(['menu_categories', 'menu_items', 'item_variants', 'item_addons', 'menu_item_dish_types'], load)
@@ -54,7 +54,8 @@ export function Menu() {
           <button className="btn btn-primary" type="submit" style={{ whiteSpace: 'nowrap' }}><Plus size={16} aria-hidden /> Add category</button>
           <button className="btn btn-ghost" type="button" onClick={() => setNewCat(null)}>Cancel</button>
         </form>}
-        {!cats.length && <div className="empty">Start by adding a category, then your dishes. Every dish needs Food Finder tags so hungry customers can find it.</div>}
+        {!loaded && <MenuSkeleton />}
+        {loaded && !cats.length && <div className="empty">Start by adding a category, then your dishes. Every dish needs Food Finder tags so hungry customers can find it.</div>}
         {cats.map((c) => (
           <section key={c.id} style={{ marginBottom: 26 }}>
             <div className="row between"><h2 style={{ margin: '0 0 10px' }}>{c.name}</h2>
@@ -80,22 +81,51 @@ export function Menu() {
   )
 }
 
+/** Placeholder rows shaped like the real table while the menu loads, so nothing jumps when it arrives. */
+function MenuSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading menu">
+      {[4, 3].map((rows, s) => (
+        <section key={s} style={{ marginBottom: 26 }}>
+          <div className="skel" style={{ width: 150, height: 26, marginBottom: 12, animationDelay: `${s * 0.15}s` }} />
+          <div className="card" style={{ padding: '6px 14px' }}>
+            {Array.from({ length: rows }, (_, i) => (
+              <div key={i} className="row" style={{ gap: 14, padding: '12px 0', borderTop: i ? '1px solid var(--line)' : undefined }}>
+                <div className="skel" style={{ width: 44, height: 44, flex: 'none' }} />
+                <div style={{ flex: 1, display: 'grid', gap: 7 }}>
+                  <div className="skel" style={{ width: `${46 + ((i * 17) % 30)}%`, height: 14 }} />
+                  <div className="skel" style={{ width: `${22 + ((i * 11) % 18)}%`, height: 11 }} />
+                </div>
+                <div className="skel" style={{ width: 90, height: 22, borderRadius: 999 }} />
+                <div className="skel" style={{ width: 64, height: 16 }} />
+                <div className="skel" style={{ width: 42, height: 24, borderRadius: 999 }} />
+              </div>))}
+          </div>
+        </section>))}
+    </div>
+  )
+}
+
 function ItemEditor({ item, cats, groups, types, onClose, onSaved }: { item: any; cats: any[]; groups: Group[]; types: DT[]; onClose: () => void; onSaved: () => void }) {
   const { r } = useRestaurant()
   const [f, setF] = useState<any>(item)
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [uploading, setUploading] = useState<string | null>(null)
   const set = (k: string, v: unknown) => setF((x: any) => ({ ...x, [k]: v }))
   const toggleType = (id: string) => set('dish_type_ids', f.dish_type_ids.includes(id) ? f.dish_type_ids.filter((x: string) => x !== id) : [...f.dish_type_ids, id])
 
   async function upload(file: File) {
-    if (file.size > 5 * 1024 * 1024) return setErr('Image must be under 5 MB')
-    const path = `restaurants/${r.id}/items/${crypto.randomUUID()}.${file.type.split('/')[1] ?? 'jpg'}`
-    const { error } = await sb.storage.from('media').upload(path, file, { contentType: file.type, upsert: false })
-    if (error) return setErr(error.message)
-    set('image_url', sb.storage.from('media').getPublicUrl(path).data.publicUrl)
+    setErr('')
+    const preview = URL.createObjectURL(file)
+    setUploading(preview)
+    try {
+      const url = await uploadImage(`restaurants/${r.id}/items`, file)
+      await new Promise<void>((res) => { const im = new Image(); im.onload = im.onerror = () => res(); im.src = url }) // swap only once it can show
+      set('image_url', url)
+    } catch (e) { setErr(errorText(e)) } finally { setUploading(null); URL.revokeObjectURL(preview) }
   }
   async function save(e: React.FormEvent) {
     e.preventDefault(); setErr('')
+    if (uploading) return setErr('Wait a moment — the photo is still uploading.')
     if (!f.dish_group_id || !f.dish_type_ids.length) return setErr('Pick a Food Finder group and at least one dish type.')
     setBusy(true)
     try {
@@ -121,10 +151,14 @@ function ItemEditor({ item, cats, groups, types, onClose, onSaved }: { item: any
       <motion.div className="drawer-bg" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
       <motion.form className="drawer" onSubmit={save} initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ duration: 0.22 }}>
         <div className="row between"><h2 style={{ margin: 0 }}>{f.id ? 'Edit dish' : 'New dish'}</h2><button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
-        <label className="row" style={{ marginTop: 14, cursor: 'pointer', gap: 12 }}>
-          {f.image_url ? <img src={f.image_url} alt="" width={72} height={72} style={{ borderRadius: 14, objectFit: 'cover' }} /> : <div style={{ width: 72, height: 72, borderRadius: 14, background: 'var(--saffron-tint)', display: 'grid', placeItems: 'center' }}><ImagePlus aria-hidden /></div>}
-          <span className="btn btn-ghost btn-sm">Upload photo</span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        <label className="row" style={{ marginTop: 14, cursor: uploading ? 'progress' : 'pointer', gap: 12 }} aria-busy={!!uploading}>
+          <div className={`thumb ${uploading ? 'uploading' : ''}`}>
+            {uploading || f.image_url ? <img src={uploading ?? f.image_url} alt="" /> : <ImagePlus aria-hidden />}
+            {uploading && <span className="thumb-spin" aria-hidden />}
+          </div>
+          <span className="btn btn-ghost btn-sm">{uploading ? 'Uploading…' : f.image_url ? 'Change photo' : 'Upload photo'}</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden disabled={!!uploading}
+            onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) upload(file) }} />
         </label>
         <label className="label" htmlFor="in" style={{ marginTop: 14 }}>Name</label><input id="in" className="input" required minLength={2} value={f.name} onChange={(e) => set('name', e.target.value)} />
         <div className="grid2" style={{ marginTop: 12 }}>
