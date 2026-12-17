@@ -93,8 +93,7 @@ export function contractHtml(c: ContractData) {
     ['Company responsibilities', `Quality, hygiene and safety of its food or products; halal and allergy information; licences; correct prices and stock; quick order handling; and its riders, including accidents and damage. It pays refunds for its own mistakes.`],
     ['Data, reviews and branding', `Customer details belong to ProSol and are used only to deliver orders. Reviews are not removed on request. ProSol may show the Company’s name, logo and photos. The Company is responsible for its own logins.`],
     ['Pause or removal', `For unpaid money, many rejected or cancelled orders, complaints, fake orders, misconduct, or breaking the law or this agreement.`],
-    ['Servers and liability', `ProSol is responsible for keeping its servers and apps running: if they go down, that is ProSol’s responsibility and ProSol fixes it as fast as possible. ProSol is not liable for customer actions; its total liability is at most the fees paid in the last 3 months. The Company covers claims caused by its food, riders or staff.`],
-    ['Price changes', `With ${notice} days’ notice; the Company may leave when the notice ends.`],
+    ['Servers and apps', `ProSol is responsible for keeping its servers and apps running: if they go down, that is ProSol’s responsibility and ProSol fixes it as fast as possible. ProSol is not liable for customer actions.`],
     ['Length and ending', `Renews monthly; minimum ${minTerm === null ? line(40) : minTerm} months. Either side ends it with ${notice} days’ written notice (WhatsApp counts). ${early ? early.trim() + ' ' : ''}Nothing is refunded; all money owed is paid on ending.`],
     ['Taxes and disputes', `Fees exclude government taxes. Disputes: talk first for 15 days, then arbitration or the courts of ${esc(c.court_city || 'Narowal')}, under Pakistani law. This is the whole agreement; changes must be in writing.`],
   ]
