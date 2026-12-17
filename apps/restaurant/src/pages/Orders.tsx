@@ -5,7 +5,7 @@ import { Bell, BellOff, Bike, CalendarClock, CircleAlert, Printer, X } from 'luc
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
 import { StatusChip } from '../components/StatusChip'
-import { setMuted, startAlert, stopAlert, unlockAudio, muted as initialMuted } from '../lib/alert'
+import { ringOnce, setMuted, startAlert, stopAlert, unlockAudio, muted as initialMuted } from '../lib/alert'
 import { badge, notify, printReceipt } from '../lib/bridge'
 import { receiptHtml } from '../lib/receipt'
 import { errorText, fn, sb } from '../lib/sb'
@@ -13,6 +13,13 @@ import { errorText, fn, sb } from '../lib/sb'
 type Order = Record<string, any> & { id: string; status: any; order_items: any[] }
 const COL_LABEL: Record<KanbanColumn, string> = { new: 'New', preparing: 'Preparing', ready: 'Ready', out: 'Out for delivery', delivered: 'Delivered today' }
 const SELECT = '*, order_items(*), riders(id, full_name, phone)'
+/** Minutes past the prep time the kitchen chose when accepting (null = not late / not cooking). */
+export const lateBy = (o: any): number | null => {
+  if ((o.status !== 'accepted' && o.status !== 'preparing') || !o.accepted_at || !o.prep_time_min) return null
+  const over = (Date.now() - (+new Date(o.accepted_at) + o.prep_time_min * 60_000)) / 60_000
+  return over > 0 ? Math.floor(over) : null
+}
+const LATE_REMIND_MS = 5 * 60_000
 const startOfDayPk = () => { const d = new Date(Date.now() + 5 * 3600_000); d.setUTCHours(0, 0, 0, 0); return new Date(d.getTime() - 5 * 3600_000).toISOString() }
 
 export function Orders({ onNewCount }: { onNewCount: (n: number) => void }) {
@@ -69,6 +76,24 @@ export function Orders({ onNewCount }: { onNewCount: (n: number) => void }) {
     first.current = false
   }, [fresh, onNewCount])
 
+  // Prep time over but the order hasn't moved on: ring + desktop alert, again every 5 min while it stays late.
+  const lateAlerted = useRef<Map<string, number>>(new Map())
+  const late = list.filter((o) => lateBy(o) !== null)
+  const lateKey = late.map((o) => `${o.id}:${lateBy(o)}`).join(',')
+  useEffect(() => {
+    const now = Date.now(), m = lateAlerted.current
+    for (const id of [...m.keys()]) if (!late.some((o) => o.id === id)) m.delete(id)
+    let rang = false
+    for (const o of late) {
+      const last = m.get(o.id)
+      if (last && now - last < LATE_REMIND_MS) continue
+      m.set(o.id, now)
+      notify(`Order ${orderCode(o.code, o.id)} is late`, `Its ${o.prep_time_min} min prep time is over. Mark it Ready or update the customer.`)
+      if (!rang) { ringOnce(); rang = true }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lateKey])
+
   const byCol = (c: KanbanColumn) => list.filter((o) => kanbanColumn(o.status) === c).sort((a, b) => (c === 'new' ? +new Date(a.placed_at) - +new Date(b.placed_at) : +new Date(b.updated_at) - +new Date(a.updated_at)))
   const todaySales = list.filter((o) => o.status === 'delivered').reduce((a, o) => a + o.subtotal, 0)
   const sel = open ? orders.get(open) : null
@@ -118,6 +143,7 @@ function OrderCard({ o, onOpen }: { o: Order; onOpen: () => void }) {
         <StatusChip status={o.status} />
         <b className="tabular">{formatRs(o.total)}</b>
       </div>
+      {lateBy(o) !== null && <div className="chip pulse-ring" style={{ background: 'var(--coral-tint)', color: '#8E1B1F', marginTop: 8 }}><CircleAlert size={13} aria-hidden /> Late · {lateBy(o)} min over prep time</div>}
       {o.scheduled_for && <div className="chip" style={{ background: 'var(--blue-tint)', color: 'var(--blue)', marginTop: 8 }}><CalendarClock size={13} aria-hidden /> Scheduled</div>}
       {o.riders && <div className="row muted" style={{ fontSize: 13, marginTop: 8 }}><Bike size={14} aria-hidden /> {o.riders.full_name}</div>}
     </div>

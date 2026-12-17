@@ -18,6 +18,8 @@ function chime() {
     o.connect(g).connect(ctx!.destination); o.start(t0 + d); o.stop(t0 + d + 0.16)
   })
 }
+/** One ring, e.g. for a late order (respects mute). */
+export function ringOnce() { if (!muted) try { chime() } catch { /* no audio */ } }
 export function startAlert() { if (timer || muted) return; chime(); timer = setInterval(chime, 2500) }
 export function stopAlert() { if (timer) clearInterval(timer); timer = null }
 /** Browsers need one user gesture before audio can play. */

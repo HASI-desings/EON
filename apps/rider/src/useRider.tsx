@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { alertChanges, setupNotifications } from './notify'
 import { AppState } from 'react-native'
 import { getMe, sb } from './sb'
 
@@ -14,15 +15,17 @@ export const useRider = () => useContext(C)
  */
 export function RiderProvider({ children }: { children: ReactNode }) {
   const [rider, setRider] = useState<any>(null), [orders, setOrders] = useState<any[]>([]), [loading, setLoading] = useState(true)
-  const riderId = useRef<string | null>(null)
+  const riderId = useRef<string | null>(null), seen = useRef<Map<string, { status: string; code: string }> | null>(null)
+  useEffect(() => { setupNotifications() }, [])
 
   const load = useCallback(async () => {
     const { data: u } = await getMe(); if (!u.user) return
     const { data: r } = await sb.from('riders').select('*, restaurants(id, name, phone, location, address_line)').eq('user_id', u.user.id).maybeSingle()
     setRider(r); riderId.current = r?.id ?? null
     if (r) {
-      const { data } = await sb.from('orders').select('*, order_items(name, qty, variant_name)').eq('rider_id', r.id).order('placed_at', { ascending: false }).limit(200)
+      const { data, error } = await sb.from('orders').select('*, order_items(name, qty, variant_name)').eq('rider_id', r.id).order('placed_at', { ascending: false }).limit(200)
       setOrders(data ?? [])
+      if (!error && data) { try { seen.current = alertChanges(seen.current, data, r.restaurants?.name ?? '') } catch { /* alerts are optional */ } }
     }
     setLoading(false)
   }, [])

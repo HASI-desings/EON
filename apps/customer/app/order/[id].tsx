@@ -128,11 +128,11 @@ function Stars({ v, set, label }: { v: number; set: (n: number) => void; label: 
   )
 }
 function Rate({ orderId, hasRider, onDone }: { orderId: string; hasRider: boolean; onDone: () => void }) {
-  const { t } = useI18n(), [food, setFood] = useState(0), [rid, setRid] = useState(0), [comment, setComment] = useState(''), [tags, setTags] = useState<string[]>([]), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const { t } = useI18n(), router = useRouter(), [food, setFood] = useState(0), [rid, setRid] = useState(0), [comment, setComment] = useState(''), [tags, setTags] = useState<string[]>([]), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const TAGS = ['Tasty', 'Hot & fresh', 'Good portion', 'Well packed', 'Value for money']
   async function submit() {
     setBusy(true); setErr('')
-    try { await rpc('submit_review', { p: { order_id: orderId, food_rating: food, rider_rating: hasRider && rid ? rid : '', tags, comment } }); tell(t('thanks')); onDone() }
+    try { await rpc('submit_review', { p: { order_id: orderId, food_rating: food, rider_rating: hasRider && rid ? rid : '', tags, comment } }); onDone(); router.replace('/(tabs)'); tell(t('thanks')) }
     catch (e) { setErr(errText(e)) } finally { setBusy(false) }
   }
   return (
