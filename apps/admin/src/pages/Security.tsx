@@ -1,4 +1,4 @@
-import { Aurora, OrbitMark } from '@eon/ui/web'
+import { Aurora, OrbitMark, ask } from '@eon/ui/web'
 import { Bike, CircleAlert, Eye, EyeOff, Fingerprint, KeyRound, ShieldCheck, Smartphone, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Head } from '../App'
@@ -105,7 +105,7 @@ export function Security() {
     setMsg(`Passkey added${data?.friendly_name ? ` (${data.friendly_name})` : ''}. Next time, tap "Sign in with passkey" — no code needed.`); load()
   }
   const remove = async (id: string) => {
-    if (!confirm('Remove this passkey? You can still sign in with your password.')) return
+    if (!(await ask({ title: 'Remove this passkey?', body: 'You can still sign in with your password.', confirm: 'Remove', danger: true }))) return
     const { error } = await sb.auth.passkey.delete({ passkeyId: id })
     if (error) setErr(authErr(error)); else load()
   }
@@ -160,7 +160,7 @@ function RiderPassword() {
     setPw(''); setPw2(''); setMsg('Saved. Riders need this new password to download the app — the old one stops working now.'); load()
   }
   const clear = async () => {
-    if (!confirm('Turn off rider downloads? Nobody can download the rider app until you set a new password.')) return
+    if (!(await ask({ title: 'Turn off rider downloads?', body: 'Nobody can download the rider app until you set a new password.', confirm: 'Turn off', danger: true }))) return
     const { error } = await sb.rpc('clear_rider_download_password')
     if (error) setErr(errorText(error)); else { setMsg('Rider downloads are off.'); load() }
   }

@@ -1,4 +1,4 @@
-import { BackButton, Btn, Chip, ErrorBox, FadeIn, Input, Loading, PressableScale, Txt, colors, useI18n } from '@eon/native'
+import { BackButton, Btn, Chip, ErrorBox, FadeIn, Input, Loading, PressableScale, Txt, colors, useI18n, ask } from '@eon/native'
 import { formatRs } from '@eon/shared'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Minus, Plus } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { sb } from '../../src/sb'
 import { lineTotal, useStore } from '../../src/store'
@@ -44,7 +44,7 @@ export default function ItemScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
       router.back()
     }
-    if (cart && cart.restaurant_id !== rest.id) Alert.alert(t('clearCartTitle'), t('clearCartBody', { name: cart.restaurant_name }), [{ text: t('cancel'), style: 'cancel' }, { text: t('clearCart'), style: 'destructive', onPress: () => { clear(); setTimeout(doAdd, 0) } }])
+    if (cart && cart.restaurant_id !== rest.id) ask({ title: t('clearCartTitle'), body: t('clearCartBody', { name: cart.restaurant_name }), confirm: t('clearCart'), cancel: t('cancel'), danger: true }).then((ok) => { if (ok) { clear(); setTimeout(doAdd, 0) } })
     else doAdd()
   }
 

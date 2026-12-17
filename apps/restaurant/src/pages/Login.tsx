@@ -1,7 +1,7 @@
 import { Aurora, Magnet, OrbitMark, ShinyText, SplitText } from '@eon/ui/web'
 import { CircleAlert } from 'lucide-react'
 import { useState } from 'react'
-import { phoneOk } from '../lib/validate'
+import { phoneInput, phoneOk } from '../lib/validate'
 import { errorText, fn, sb } from '../lib/sb'
 
 export function Login() {
@@ -41,17 +41,17 @@ export function Login() {
             <button type="button" className={mode === 'up' ? 'on' : ''} onClick={() => setMode('up')}>Register restaurant</button>
           </div>
           {mode === 'up' && <>
-            <label className="label" htmlFor="rn">Restaurant name</label><input id="rn" className="input" required value={f.restaurant_name} onChange={set('restaurant_name')} />
+            <label className="label" htmlFor="rn">Restaurant name</label><input id="rn" className="input" required maxLength={60} value={f.restaurant_name} onChange={set('restaurant_name')} />
             <div className="grid2" style={{ marginTop: 12 }}>
-              <div><label className="label" htmlFor="on">Your name</label><input id="on" className="input" value={f.owner_name} onChange={set('owner_name')} /></div>
-              <div><label className="label" htmlFor="ph">Phone</label><input id="ph" className="input" inputMode="tel" value={f.phone} onChange={set('phone')} /></div>
+              <div><label className="label" htmlFor="on">Your name</label><input id="on" className="input" maxLength={60} value={f.owner_name} onChange={set('owner_name')} /></div>
+              <div><label className="label" htmlFor="ph">Phone</label><input id="ph" className="input" inputMode="numeric" maxLength={11} placeholder="03001234567" value={f.phone} onChange={(e) => setF({ ...f, phone: phoneInput(e.target.value) })} /></div>
             </div><div style={{ height: 12 }} />
           </>}
           <label className="label" htmlFor="em">Email</label>
           <input id="em" className="input" type="email" autoComplete="username" required value={f.email} onChange={set('email')} />
           <div style={{ height: 12 }} />
           <label className="label" htmlFor="pw">Password</label>
-          <input id="pw" className="input" type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={mode === 'up' ? 8 : undefined} required value={f.password} onChange={set('password')} />
+          <input id="pw" className="input" type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={mode === 'up' ? 8 : undefined} maxLength={72} required value={f.password} onChange={set('password')} />
           {err && <div className="err" role="alert" style={{ marginTop: 14 }}><CircleAlert size={16} aria-hidden />{err}</div>}
           <div style={{ marginTop: 18 }}><Magnet strength={0.08} max={3} block><button className="btn btn-primary" disabled={busy} style={{ width: '100%' }}>{busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create restaurant'}</button></Magnet></div>
         </form>

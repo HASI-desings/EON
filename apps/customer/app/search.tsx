@@ -29,7 +29,7 @@ export default function Search() {
     <SafeAreaView style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 }}>
         <BackButton style={{ maxWidth: 130 }} />
-        <View style={{ flex: 1 }}><Input value={q} onChangeText={setQ} placeholder={t('searchPlaceholder')} autoFocus returnKeyType="search" /></View>
+        <View style={{ flex: 1 }}><Input value={q} onChangeText={setQ} placeholder={t('searchPlaceholder')} autoFocus returnKeyType="search" maxLength={60} /></View>
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0, gap: 10 }} keyboardShouldPersistTaps="handled">
         {res === null && recent.length > 0 && <>

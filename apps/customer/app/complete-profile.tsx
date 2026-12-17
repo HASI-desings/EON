@@ -7,8 +7,8 @@ import { signOutEverywhere } from '../src/google'
 import { profileChanged, useMe } from '../src/profile'
 import { errText, rpc, useSession } from '../src/sb'
 
-/** 03XX XXXXXXX as the person types. */
-const pretty = (v: string) => { const d = v.replace(/\D/g, '').replace(/^92/, '0').slice(0, 11); return d.length > 4 ? `${d.slice(0, 4)} ${d.slice(4)}` : d }
+/** Digits only, at most 11 (03XXXXXXXXX). */
+const pretty = (v: string) => v.replace(/\D/g, '').slice(0, 11)
 const local = (p?: string | null) => (p ? pretty(p.startsWith('92') ? '0' + p.slice(2) : p) : '')
 
 export default function CompleteProfile() {
@@ -49,7 +49,7 @@ export default function CompleteProfile() {
           <FadeIn i={1}><AvatarButton url={preview ?? avatar} busy={uploading} onPress={photo} /></FadeIn>
           <FadeIn i={2} style={{ gap: 12 }}>
             <Input label={t('fullName')} value={name} onChangeText={setName} placeholder="Ali Raza" maxLength={60} autoComplete="name" textContentType="name" />
-            <Input label={t('mobile')} value={phone} onChangeText={(v) => setPhone(pretty(v))} placeholder="0300 1234567" keyboardType="phone-pad" maxLength={12} autoComplete="tel" textContentType="telephoneNumber" />
+            <Input label={t('mobile')} value={phone} onChangeText={(v) => setPhone(pretty(v))} placeholder="03001234567" keyboardType="number-pad" maxLength={11} autoComplete="tel" textContentType="telephoneNumber" />
             {!!session?.user.email && <Txt size={13} color={colors.inkSoft}>Google: {session.user.email}</Txt>}
           </FadeIn>
           {!!err && <ErrorBox text={err} />}

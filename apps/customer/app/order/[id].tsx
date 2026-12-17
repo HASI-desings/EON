@@ -1,10 +1,10 @@
-import { BackButton, Btn, Card, Chip, ErrorBox, FadeIn, Input, LiveMap, Loading, Orbit, PressableScale, SplitText, StatusPill, Txt, colors, useI18n, usePageTitle } from '@eon/native'
+import { BackButton, Btn, Card, Chip, ErrorBox, FadeIn, Input, LiveMap, Loading, Orbit, PressableScale, SplitText, StatusPill, Txt, colors, useI18n, usePageTitle, ask, tell } from '@eon/native'
 import { formatRs, parseEwkbPoint, pkTime, type LatLng } from '@eon/shared'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Check, MessageCircle, Phone, Star } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import Animated, { ZoomIn, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
-import { Alert, Linking, Modal, ScrollView, View } from 'react-native'
+import { Linking, Modal, ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { errText, fn, rpc, sb, getMe } from '../../src/sb'
 
@@ -46,9 +46,8 @@ export default function Track() {
   const eta = o.accepted_at && o.prep_time_min ? new Date(new Date(o.accepted_at).getTime() + (o.prep_time_min + Math.round(Number(o.distance_km) * 4) + 5) * 60000) : null
 
   async function cancel() {
-    Alert.alert(t('cancelConfirm'), '', [{ text: t('no'), style: 'cancel' }, { text: t('yes'), style: 'destructive', onPress: async () => {
-      try { await fn('update-status', { order_id: id, to: 'cancelled', note: 'customer_cancelled' }) } catch (e) { Alert.alert(t('somethingWrong'), errText(e)) }
-    } }])
+    if (!(await ask({ title: t('cancelConfirm'), confirm: t('yes'), cancel: t('no'), danger: true }))) return
+    try { await fn('update-status', { order_id: id, to: 'cancelled', note: 'customer_cancelled' }) } catch (e) { tell(t('somethingWrong'), errText(e)) }
   }
 
   return (
@@ -124,7 +123,7 @@ function Rate({ orderId, hasRider, onDone }: { orderId: string; hasRider: boolea
   const TAGS = ['Tasty', 'Hot & fresh', 'Good portion', 'Well packed', 'Value for money']
   async function submit() {
     setBusy(true); setErr('')
-    try { await rpc('submit_review', { p: { order_id: orderId, food_rating: food, rider_rating: hasRider && rid ? rid : '', tags, comment } }); Alert.alert(t('thanks')); onDone() }
+    try { await rpc('submit_review', { p: { order_id: orderId, food_rating: food, rider_rating: hasRider && rid ? rid : '', tags, comment } }); tell(t('thanks')); onDone() }
     catch (e) { setErr(errText(e)) } finally { setBusy(false) }
   }
   return (
@@ -148,7 +147,7 @@ function Report({ orderId, onClose }: { orderId: string; onClose: () => void }) 
     const { data: u } = await getMe()
     const { error } = await sb.from('complaints').insert({ order_id: orderId, customer_id: u.user!.id, category: cat, description: desc.trim() })
     if (error) return setErr(error.message)
-    Alert.alert(t('issueSent')); onClose()
+    tell(t('issueSent')); onClose()
   }
   return (
     <Sheet onClose={onClose}>

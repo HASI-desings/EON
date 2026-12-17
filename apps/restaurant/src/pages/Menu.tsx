@@ -1,10 +1,11 @@
 import { formatRs } from '@eon/shared'
-import { AnimatedItem } from '@eon/ui/web'
+import { AnimatedItem, ask } from '@eon/ui/web'
 import { AnimatePresence, motion } from 'framer-motion'
 import { CircleAlert, ImagePlus, Pencil, Plus, Tag, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
 import { errorText, rpc, sb, uploadImage, useLive } from '../lib/sb'
+import { clampNum } from '../lib/validate'
 
 type Group = { id: 'fast_food' | 'desi' | 'dessert'; name_en: string }
 type DT = { id: string; group_id: string; name_en: string }
@@ -59,7 +60,7 @@ export function Menu() {
         {cats.map((c) => (
           <section key={c.id} style={{ marginBottom: 26 }}>
             <div className="row between"><h2 style={{ margin: '0 0 10px' }}>{c.name}</h2>
-              {canEdit && <button className="btn btn-ghost btn-sm" aria-label={`Delete ${c.name}`} onClick={() => confirm(`Delete “${c.name}” and its items?`) && act(async () => { const { error } = await sb.from('menu_categories').delete().eq('id', c.id); if (error) throw error })}><Trash2 size={14} /></button>}
+              {canEdit && <button className="btn btn-ghost btn-sm" aria-label={`Delete ${c.name}`} onClick={async () => (await ask({ title: `Delete “${c.name}”?`, body: 'Every dish in this category is deleted too.', confirm: 'Delete', danger: true })) && act(async () => { const { error } = await sb.from('menu_categories').delete().eq('id', c.id); if (error) throw error })}><Trash2 size={14} /></button>}
             </div>
             <div className="card">
               <table className="t"><thead><tr><th>Dish</th><th>Food Finder</th><th>Price</th><th>In stock</th><th /></tr></thead><tbody>
@@ -140,8 +141,8 @@ function ItemEditor({ item, cats, groups, types, onClose, onSaved }: { item: any
       <div className="row between"><span className="label">{label}</span><button type="button" className="btn btn-ghost btn-sm" onClick={() => set(key, [...f[key], { name: '', price: 0, max_qty: 1 }])}><Plus size={14} aria-hidden /> Add</button></div>
       {f[key].map((v: any, i: number) => (
         <div key={i} className="row" style={{ marginBottom: 6 }}>
-          <input className="input" placeholder="Name" value={v.name} required onChange={(e) => set(key, f[key].map((x: any, j: number) => (j === i ? { ...x, name: e.target.value } : x)))} />
-          <input className="input" style={{ width: 120 }} type="number" min={0} aria-label="Price" value={v.price} onChange={(e) => set(key, f[key].map((x: any, j: number) => (j === i ? { ...x, price: e.target.value } : x)))} />
+          <input className="input" placeholder="Name" maxLength={40} value={v.name} required onChange={(e) => set(key, f[key].map((x: any, j: number) => (j === i ? { ...x, name: e.target.value } : x)))} />
+          <input className="input" style={{ width: 120 }} type="number" min={0} max={100000} aria-label="Price" value={v.price} onChange={(e) => set(key, f[key].map((x: any, j: number) => (j === i ? { ...x, price: clampNum(e.target.value, 0, 100000) } : x)))} />
           <button type="button" className="btn btn-ghost btn-sm" aria-label="Remove" onClick={() => set(key, f[key].filter((_: any, j: number) => j !== i))}><X size={14} /></button>
         </div>))}
     </div>)
@@ -160,12 +161,12 @@ function ItemEditor({ item, cats, groups, types, onClose, onSaved }: { item: any
           <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden disabled={!!uploading}
             onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) upload(file) }} />
         </label>
-        <label className="label" htmlFor="in" style={{ marginTop: 14 }}>Name</label><input id="in" className="input" required minLength={2} value={f.name} onChange={(e) => set('name', e.target.value)} />
+        <label className="label" htmlFor="in" style={{ marginTop: 14 }}>Name</label><input id="in" className="input" required minLength={2} maxLength={60} value={f.name} onChange={(e) => set('name', e.target.value)} />
         <div className="grid2" style={{ marginTop: 12 }}>
-          <div><label className="label" htmlFor="ip">Price (Rs)</label><input id="ip" className="input" type="number" min={0} required value={f.base_price} onChange={(e) => set('base_price', e.target.value)} /></div>
+          <div><label className="label" htmlFor="ip">Price (Rs)</label><input id="ip" className="input" type="number" min={0} max={100000} required value={f.base_price} onChange={(e) => set('base_price', clampNum(e.target.value, 0, 100000))} /></div>
           <div><label className="label" htmlFor="ic">Category</label><select id="ic" className="input" value={f.category_id} onChange={(e) => set('category_id', e.target.value)}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
         </div>
-        <label className="label" htmlFor="id" style={{ marginTop: 12 }}>Description</label><textarea id="id" className="input" maxLength={300} value={f.description ?? ''} onChange={(e) => set('description', e.target.value)} />
+        <label className="label" htmlFor="id" style={{ marginTop: 12 }}>Description</label><textarea id="id" className="input" rows={3} maxLength={300} style={{ resize: 'none', height: 92 }} value={f.description ?? ''} onChange={(e) => set('description', e.target.value)} />
         <div className="card" style={{ padding: 14, marginTop: 14, border: '1.5px solid var(--saffron)' }}>
           <div className="label">Food Finder group (required)</div>
           <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>{groups.map((g) => <button type="button" key={g.id} className={`tag ${f.dish_group_id === g.id ? 'on' : ''}`} onClick={() => setF((x: any) => ({ ...x, dish_group_id: g.id, dish_type_ids: x.dish_group_id === g.id ? x.dish_type_ids : [] }))}>{g.name_en}</button>)}</div>
@@ -182,7 +183,7 @@ function ItemEditor({ item, cats, groups, types, onClose, onSaved }: { item: any
         {err && <div className="err" role="alert" style={{ marginTop: 12 }}><CircleAlert size={16} aria-hidden />{err}</div>}
         <div className="row" style={{ marginTop: 18 }}>
           <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy}>{busy ? 'Saving…' : 'Save dish'}</button>
-          {f.id && <button type="button" className="btn btn-danger" onClick={async () => { if (!confirm('Delete this dish?')) return; const { error } = await sb.from('menu_items').delete().eq('id', f.id); if (error) setErr(errorText(error)); else onSaved() }}><Trash2 size={16} aria-hidden /> Delete</button>}
+          {f.id && <button type="button" className="btn btn-danger" onClick={async () => { if (!(await ask({ title: 'Delete this dish?', body: 'Customers will no longer see it.', confirm: 'Delete dish', danger: true }))) return; const { error } = await sb.from('menu_items').delete().eq('id', f.id); if (error) setErr(errorText(error)); else onSaved() }}><Trash2 size={16} aria-hidden /> Delete</button>}
         </div>
       </motion.form>
     </>

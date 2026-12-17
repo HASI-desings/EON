@@ -1,3 +1,4 @@
+import { DialogHost } from '@eon/ui/web'
 import '@fontsource/plus-jakarta-sans/400.css'
 import '@fontsource/plus-jakarta-sans/600.css'
 import '@fontsource/plus-jakarta-sans/700.css'
@@ -20,4 +21,4 @@ function NotConfigured() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(configured ? <App /> : <NotConfigured />)
+createRoot(document.getElementById('root')!).render(configured ? <><App /><DialogHost /></> : <NotConfigured />)

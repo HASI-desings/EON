@@ -1,3 +1,4 @@
+import { ask } from '@eon/ui/web'
 import { CircleAlert, ImagePlus, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Head } from '../App'
@@ -66,7 +67,11 @@ export function Crud({ table, title, fields, order, readonly, single, note }: { 
     if (f.t === 'select') return <select className="input" aria-label={f.k} value={val ?? ''} onChange={(e) => on(e.target.value)}>{f.opts!.map((o) => <option key={o}>{o}</option>)}</select>
     if (f.t === 'restaurant') return <select className="input" aria-label={f.k} value={val ?? ''} onChange={(e) => on(e.target.value)}><option value="">Choose…</option>{restaurants.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
     if (f.t === 'datetime') return <input className="input" type="datetime-local" aria-label={f.k} value={val ? new Date(new Date(val).getTime() + 5 * 3600_000).toISOString().slice(0, 16) : ''} onChange={(e) => on(e.target.value ? `${e.target.value}:00+05:00` : '')} />
-    return <input className="input" aria-label={f.k} type={f.t === 'number' ? 'number' : 'text'} step="any" value={val ?? ''} onChange={(e) => on(e.target.value)} />
+    // Numbers: never negative, never absurd (percentages ≤ 100, money ≤ Rs 1,000,000). Text: 200 characters.
+    const max = /pct|percent/.test(f.k) ? 100 : /km/.test(f.k) ? 100 : 1_000_000
+    if (f.t === 'number') return <input className="input" aria-label={f.k} type="number" min={0} max={max} step="any" value={val ?? ''}
+      onChange={(e) => { const v = e.target.value; on(v === '' ? '' : String(Math.min(max, Math.max(0, Number(v))))) }} />
+    return <input className="input" aria-label={f.k} type="text" maxLength={f.upper ? 30 : 200} value={val ?? ''} onChange={(e) => on(e.target.value)} />
   }
   return (
     <div>
@@ -82,7 +87,7 @@ export function Crud({ table, title, fields, order, readonly, single, note }: { 
           <thead><tr>{fields.map((f) => <th key={f.k}>{f.k.replace(/_/g, ' ')}</th>)}{!readonly && <th />}</tr></thead>
           <tbody>{rows.map((r) => <tr key={r.id}>{fields.map((f) => <td key={f.k}>{show(f, r[f.k])}</td>)}
             {!readonly && <td style={{ whiteSpace: 'nowrap' }}><button className="btn btn-ghost btn-sm" aria-label="Edit" onClick={() => setEdit(r)}><Pencil size={14} /></button>
-              {!single && <button className="btn btn-ghost btn-sm" aria-label="Delete" onClick={async () => { if (!confirm('Delete this row?')) return; const { error } = await sb.from(table).delete().eq('id', r.id); if (error) setErr(errorText(error)); else load() }}><Trash2 size={14} /></button>}</td>}</tr>)}</tbody></table>
+              {!single && <button className="btn btn-ghost btn-sm" aria-label="Delete" onClick={async () => { if (!(await ask({ title: 'Delete this?', body: 'This can’t be undone.', confirm: 'Delete', danger: true }))) return; const { error } = await sb.from(table).delete().eq('id', r.id); if (error) setErr(errorText(error)); else load() }}><Trash2 size={14} /></button>}</td>}</tr>)}</tbody></table>
           {!rows.length && <div className="empty">Nothing yet.</div>}
         </div>
       </div>

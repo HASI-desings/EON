@@ -1,6 +1,6 @@
 -- ════════════════════════════════════════════════════════════════════
 -- EON · 1 · Extensions, types and tables
--- Run order: 1_schema → 2_functions → 3_security_rls → 4_storage_realtime → 5_seed
+-- Run order: 1_schema → 2_functions → 3_security_rls → 4_storage_realtime → 5_reference_data
 -- ════════════════════════════════════════════════════════════════════
 create extension if not exists postgis with schema extensions;
 create extension if not exists pgcrypto with schema extensions;

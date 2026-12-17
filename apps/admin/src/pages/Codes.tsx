@@ -1,3 +1,4 @@
+import { ask } from '@eon/ui/web'
 import { BadgeCheck, CircleAlert, Copy, KeyRound, MessageCircle, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Head } from '../App'
@@ -32,7 +33,7 @@ export function Codes() {
   const issue = async (r: Row) => {
     const amt = Number(amount[r.id] || 0)
     if (!Number.isFinite(amt) || amt < 0) { setErr('Enter the amount paid in rupees (0 if free).'); return }
-    if (r.activation_codes && !confirm(`Make a NEW code for ${r.name}? The old code stops working.`)) return
+    if (r.activation_codes && !(await ask({ title: `New code for ${r.name}?`, body: 'The old code stops working.', confirm: 'Make new code' }))) return
     setBusy(r.id); setErr('')
     try { await rpc('admin_issue_activation_code', { p_restaurant: r.id, p_amount: Math.round(amt), p_note: '' }); await load(); setTab('issued') }
     catch (e) { setErr(errorText(e)) } finally { setBusy('') }
@@ -72,7 +73,7 @@ export function Codes() {
                   {ac && r.phone && <a className="btn btn-green" style={{ textDecoration: 'none' }} target="_blank" rel="noreferrer"
                     href={waLink(r.phone, `Assalam o Alaikum! Your EON activation code for ${r.name} is: ${ac.code}\nOpen the EON Restaurant app → enter this code to go live.`)}><MessageCircle size={18} aria-hidden /> Send code on WhatsApp</a>}
                   <div className="row">
-                    <input className="input" type="number" min={0} placeholder="Amount paid (Rs)" aria-label={`Amount paid by ${r.name}`} value={amount[r.id] ?? ''} onChange={(e) => setAmount({ ...amount, [r.id]: e.target.value })} />
+                    <input className="input" type="number" min={0} max={1000000} placeholder="Amount paid (Rs)" aria-label={`Amount paid by ${r.name}`} value={amount[r.id] ?? ''} onChange={(e) => setAmount({ ...amount, [r.id]: e.target.value })} />
                     <button className={`btn ${ac ? 'btn-ghost' : 'btn-primary'}`} style={{ whiteSpace: 'nowrap' }} disabled={busy === r.id} onClick={() => issue(r)}>
                       {ac ? <><RefreshCw size={16} aria-hidden /> New code</> : <><KeyRound size={16} aria-hidden /> Payment verified — create code</>}</button>
                   </div>

@@ -1,6 +1,15 @@
 /** Plain-language checks for restaurant details, run before anything is sent to the server. */
 /** A Pakistani number people can actually dial: mobile 03XX XXXXXXX or landline with area code. */
 export const phoneOk = (v?: string | null) => /^(92|0)?(3\d{9}|[1-9]\d{8,9})$/.test(String(v ?? '').replace(/\D/g, ''))
+/** Phone boxes accept digits only, at most 11 (03XXXXXXXXX). */
+export const phoneInput = (v: string) => v.replace(/\D/g, '').slice(0, 11)
+/** Keeps a typed number inside sane limits; '' stays '' so the box can be cleared while typing. */
+export const clampNum = (v: string, min: number, max: number, int = true) => {
+  if (v === '') return ''
+  let n = Number(v); if (!Number.isFinite(n)) return ''
+  if (int) n = Math.round(n)
+  return String(Math.min(max, Math.max(min, n)))
+}
 export type RestaurantFields = { name?: string; phone?: string | null; min_order?: number | string; prep_time_min?: number | string; delivery_radius_m?: number | string; lat?: number; lng?: number }
 
 const num = (v: unknown) => (v === '' || v == null ? NaN : Number(v))

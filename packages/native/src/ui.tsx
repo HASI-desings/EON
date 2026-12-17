@@ -49,7 +49,9 @@ export function Input(p: TextInputProps & { label?: string }) {
     <View style={{ gap: 6 }}>
       {p.label && <Txt size={13} weight="bold" color={colors.inkSoft}>{p.label}</Txt>}
       <TextInput placeholderTextColor="#A89B8F" {...p} accessibilityLabel={p.label ?? p.placeholder}
-        style={[s.input, { textAlign: rtl ? 'right' : 'left', fontFamily: locale === 'ur' ? font.urdu : font.regular }, p.style]} />
+        // Multi-line boxes keep one fixed, compact size and scroll inside instead of growing with the text.
+        style={[s.input, { textAlign: rtl ? 'right' : 'left', fontFamily: locale === 'ur' ? font.urdu : font.regular }, p.multiline && { height: 104, paddingTop: 12, textAlignVertical: 'top' }, p.style]}
+        scrollEnabled={p.multiline ? true : p.scrollEnabled} />
     </View>
   )
 }

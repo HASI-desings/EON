@@ -1,12 +1,12 @@
 import { NotoNastaliqUrdu_400Regular, NotoNastaliqUrdu_700Bold } from '@expo-google-fonts/noto-nastaliq-urdu'
 import { PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, useFonts } from '@expo-google-fonts/plus-jakarta-sans'
-import { I18nProvider, NotConfigured, Orbit, colors, configured } from '@eon/native'
+import { DialogHost, I18nProvider, NotConfigured, Orbit, colors, configured, tell } from '@eon/native'
 import { Stack, useRouter, useSegments } from 'expo-router'
 import * as Font from 'expo-font'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
-import { Alert, AppState, Pressable, Text, View } from 'react-native'
+import { AppState, Pressable, Text, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { deviceId, rpc, sb, useSession } from '../src/sb'
@@ -32,7 +32,7 @@ function Gate() {
       if (done) return
       done = true; stopTracking()
       await sb.auth.signOut({ scope: 'local' }).catch(() => {})
-      Alert.alert('EON Rider', 'You were removed by your restaurant, so this phone was signed out.')
+      tell('Signed out', 'You were removed by your restaurant, so this phone was signed out.')
     }
     const check = async () => {
       if (done) return
@@ -63,7 +63,7 @@ export default function Root() {
   useEffect(() => { if (!configured) SplashScreen.hideAsync().catch(() => {}) }, [])
   if (!loaded && !fontError) return null // a font that fails to load falls back to the system font
   if (!configured) return <I18nProvider><NotConfigured /></I18nProvider>
-  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><I18nProvider><StatusBar style="dark" /><Gate /></I18nProvider></SafeAreaProvider></GestureHandlerRootView>
+  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><I18nProvider><StatusBar style="dark" /><Gate /><DialogHost /></I18nProvider></SafeAreaProvider></GestureHandlerRootView>
 }
 
 /** Any crash while starting shows this (expo-router) instead of freezing on the logo. */

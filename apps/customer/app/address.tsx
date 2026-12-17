@@ -81,8 +81,8 @@ export default function Address() {
               {areas.map((a) => <Chip key={a.id} label={locale === 'ur' && a.name_ur ? a.name_ur : a.name} on={area?.id === a.id} onPress={() => { setArea(a); setGps(null) }} />)}
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>{(['home', 'work', 'other'] as const).map((l) => <Chip key={l} label={t(l)} on={label === l} onPress={() => setLabel(l)} color={colors.green} />)}</View>
-            <Input label={t('houseStreet')} value={line} onChangeText={setLine} placeholder="House 12, Street 4, Model Town" />
-            <Input label={t('landmark')} value={landmark} onChangeText={setLandmark} placeholder={t('landmarkPlaceholder')} />
+            <Input label={t('houseStreet')} value={line} onChangeText={setLine} placeholder="House 12, Street 4, Model Town" maxLength={140} />
+            <Input label={t('landmark')} value={landmark} onChangeText={setLandmark} placeholder={t('landmarkPlaceholder')} maxLength={100} />
             {!!err && <ErrorBox text={err} />}
             <Btn label={t('saveAddress')} onPress={save} loading={busy} />
           </Card>

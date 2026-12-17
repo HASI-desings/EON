@@ -1,6 +1,6 @@
 import { NotoNastaliqUrdu_400Regular, NotoNastaliqUrdu_700Bold } from '@expo-google-fonts/noto-nastaliq-urdu'
 import { PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, useFonts } from '@expo-google-fonts/plus-jakarta-sans'
-import { I18nProvider, NotConfigured, Orbit, colors, configured, useI18n } from '@eon/native'
+import { DialogHost, I18nProvider, NotConfigured, Orbit, colors, configured, useI18n } from '@eon/native'
 import { Stack, useRouter, useSegments } from 'expo-router'
 import * as Font from 'expo-font'
 import * as SplashScreen from 'expo-splash-screen'
@@ -61,7 +61,7 @@ function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <I18nProvider><StoreProvider><StatusBar style="dark" /><Gate /></StoreProvider></I18nProvider>
+        <I18nProvider><StoreProvider><StatusBar style="dark" /><Gate /><DialogHost /></StoreProvider></I18nProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   )

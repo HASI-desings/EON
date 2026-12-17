@@ -1,7 +1,7 @@
-import { BackButton, Btn, Card, Chip, ErrorBox, FadeIn, Input, PressableScale, SplitText, Txt, colors, useI18n, Empty } from '@eon/native'
+import { BackButton, Btn, Card, Chip, ErrorBox, FadeIn, Input, PressableScale, SplitText, Txt, ask, colors, useI18n, Empty } from '@eon/native'
 import { formatRs, priceOrder, type FeeSettings, type Promo } from '@eon/shared'
 import { useRouter } from 'expo-router'
-import { Banknote, MapPin, Minus, Plus } from 'lucide-react-native'
+import { Banknote, MapPin, Minus, Plus, Trash2 } from 'lucide-react-native'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollView, Switch, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -32,6 +32,12 @@ export default function CartScreen() {
     fees, distanceKm: Math.max(0, km), restaurantMinOrder: cart.min_order, freeDelivery: free, promo, creditAvailable: credit, useCredit,
   }) : null, [cart, fees, km, free, promo, credit, useCredit])
 
+  async function deleteCart() {
+    if (!cart || busy) return
+    if (await ask({ title: t('deleteCartTitle'), body: t('deleteCartBody', { name: cart.restaurant_name }), confirm: t('deleteCart'), cancel: t('cancel'), danger: true })) {
+      clear(); router.canGoBack() ? router.back() : router.replace('/(tabs)')
+    }
+  }
   async function applyPromo() {
     setPromoErr('')
     try {
@@ -61,7 +67,12 @@ export default function CartScreen() {
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <View style={{ gap: 12, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 }}>
-        <BackButton />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <BackButton />
+          <PressableScale onPress={deleteCart} accessibilityLabel={t('deleteCart')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 14, backgroundColor: '#FDE4E4' }}>
+            <Trash2 size={16} color="#B42318" /><Txt size={14} weight="bold" color="#B42318">{t('deleteCart')}</Txt>
+          </PressableScale>
+        </View>
         <View><SplitText text={t('checkout')} size={22} /><Txt size={13} color={colors.inkSoft}>{cart.restaurant_name}</Txt></View>
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 0, gap: 14, paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
@@ -80,7 +91,7 @@ export default function CartScreen() {
                 {(l.addons.length > 0 || l.spice_level) && <Txt size={12} color={colors.inkSoft}>{[...l.addons.map((a) => '+ ' + a.name), l.spice_level ? t(l.spice_level as any) : ''].filter(Boolean).join(', ')}</Txt>}
                 <Txt size={14} color={colors.saffronDeep} weight="semibold">{formatRs(lineTotal(l))}</Txt>
               </View>
-              <PressableScale onPress={() => setQty(l.key, l.qty - 1)} accessibilityLabel="−" style={{ padding: 10, backgroundColor: colors.saffronTint, borderRadius: 12 }}><Minus size={16} color={colors.saffronDeep} /></PressableScale>
+              <PressableScale onPress={() => (l.qty <= 1 && cart.lines.length === 1 ? deleteCart() : setQty(l.key, l.qty - 1))} accessibilityLabel="−" style={{ padding: 10, backgroundColor: colors.saffronTint, borderRadius: 12 }}><Minus size={16} color={colors.saffronDeep} /></PressableScale>
               <Txt weight="bold">{l.qty}</Txt>
               <PressableScale onPress={() => setQty(l.key, Math.min(50, l.qty + 1))} accessibilityLabel="+" style={{ padding: 10, backgroundColor: colors.saffronTint, borderRadius: 12 }}><Plus size={16} color={colors.saffronDeep} /></PressableScale>
             </FadeIn>
@@ -96,7 +107,7 @@ export default function CartScreen() {
 
         <Card style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-            <View style={{ flex: 1 }}><Input label={t('promoCode')} value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="EON10" /></View>
+            <View style={{ flex: 1 }}><Input label={t('promoCode')} value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="EON10" maxLength={30} /></View>
             <Btn kind="ghost" label={t('applyPromo')} onPress={applyPromo} disabled={!code.trim()} />
           </View>
           {promo && <Txt color={colors.greenDeep} weight="bold">✓ {promo.code}</Txt>}

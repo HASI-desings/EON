@@ -1,5 +1,5 @@
 import { formatRs, kanbanColumn, KANBAN_COLUMNS, orderCode, timeAgo, type KanbanColumn } from '@eon/shared'
-import { AnimatedItem, CountUp, useTick } from '@eon/ui/web'
+import { AnimatedItem, CountUp, useTick, ask } from '@eon/ui/web'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Bell, BellOff, Bike, CalendarClock, CircleAlert, Printer, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -206,7 +206,7 @@ function OrderDrawer({ o, riders, onClose, onChanged }: { o: Order; riders: any[
             <div className="row" style={{ marginTop: 12 }}>
               {o.status !== 'ready' && <button className="btn btn-green" style={{ flex: 1 }} disabled={!!busy} onClick={() => act('ready', { to: 'ready' })}>Mark ready for pickup</button>}
               <button className="btn btn-ghost" onClick={() => printReceipt(receiptHtml(o, o.order_items, r.name))}><Printer size={16} aria-hidden /> Print</button>
-              <button className="btn btn-danger" disabled={!!busy} onClick={() => confirm('Cancel this order? The customer will be notified.') && act('cancel', { to: 'cancelled', note: 'Cancelled by restaurant' })}>Cancel</button>
+              <button className="btn btn-danger" disabled={!!busy} onClick={async () => { if (await ask({ title: 'Cancel this order?', body: 'The customer will be notified straight away.', confirm: 'Cancel order', cancel: 'Keep order', danger: true })) act('cancel', { to: 'cancelled', note: 'Cancelled by restaurant' }) }}>Cancel</button>
             </div>
           </div>)}
         {o.rider_id && ['picked_up', 'on_the_way'].includes(o.status) && <p className="row" style={{ marginTop: 14 }}><Bike size={16} aria-hidden /> {o.riders?.full_name} is delivering this order.</p>}

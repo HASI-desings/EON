@@ -4,7 +4,7 @@ import { CircleAlert, CircleCheck, Crown, ImagePlus, Loader2, Phone, Plus, Trash
 import { useCallback, useEffect, useState } from 'react'
 import { PageHead, useRestaurant } from '../App'
 import { errorText, fn, rpc, sb, uploadImage, useLive } from '../lib/sb'
-import { checkRestaurant, phoneOk } from '../lib/validate'
+import { checkRestaurant, clampNum, phoneInput, phoneOk } from '../lib/validate'
 
 export function Settings() {
   const { r, role, reload } = useRestaurant()
@@ -12,7 +12,9 @@ export function Settings() {
   const [f, setF] = useState<any>(r)
   const [msg, setMsg] = useState(''), [err, setErr] = useState('')
   const [fees, setFees] = useState<any>(null)
-  useEffect(() => { setF(r) }, [r])
+  // Load the form once per restaurant. Reloads (phone saved, live updates) must not wipe what's being typed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setF(r) }, [r.id])
   const loadFees = useCallback(() => { sb.from('fee_settings').select('*').eq('id', 1).single().then(({ data }) => setFees(data)) }, [])
   useEffect(() => { loadFees() }, [loadFees])
   useLive(['fee_settings'], loadFees)
@@ -53,12 +55,13 @@ export function Settings() {
         {isOwner && <div className="card" style={{ padding: 18 }}>
           <b>Restaurant</b>
           <div className="grid2" style={{ marginTop: 12 }}>
-            <div><label className="label" htmlFor="sn">Name</label><input id="sn" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-            <div><label className="label" htmlFor="sm">Minimum order (Rs)</label><input id="sm" className="input" type="number" min={0} value={f.min_order} onChange={(e) => setF({ ...f, min_order: e.target.value })} /></div>
-            <div><label className="label" htmlFor="st">Usual prep time (min)</label><input id="st" className="input" type="number" min={5} max={120} value={f.prep_time_min} onChange={(e) => setF({ ...f, prep_time_min: e.target.value })} /></div>
-            <div><label className="label" htmlFor="sr">Delivery radius (km)</label><input id="sr" className="input" type="number" inputMode="decimal" step={0.5} value={Number.isFinite(Number(f.delivery_radius_m)) && f.delivery_radius_m !== '' ? f.delivery_radius_m / 1000 : ''} onChange={(e) => setF({ ...f, delivery_radius_m: e.target.value === '' ? '' : Math.round(Number(e.target.value) * 1000) })} /></div>
+            <div><label className="label" htmlFor="sn">Name</label><input id="sn" className="input" maxLength={60} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+            <div><label className="label" htmlFor="sm">Minimum order (Rs)</label><input id="sm" className="input" type="number" min={0} max={50000} step={10} value={f.min_order} onChange={(e) => setF({ ...f, min_order: clampNum(e.target.value, 0, 50000) })} /></div>
+            <div><label className="label" htmlFor="st">Usual prep time (min)</label><input id="st" className="input" type="number" min={5} max={120} value={f.prep_time_min} onChange={(e) => setF({ ...f, prep_time_min: clampNum(e.target.value, 0, 120) })} /></div>
+            <div><label className="label" htmlFor="sr">Delivery radius (km)</label><input id="sr" className="input" type="number" inputMode="decimal" step={0.5} value={Number.isFinite(Number(f.delivery_radius_m)) && f.delivery_radius_m !== '' ? f.delivery_radius_m / 1000 : ''} min={0.5} max={30} onChange={(e) => setF({ ...f, delivery_radius_m: e.target.value === '' ? '' : Math.round(Math.min(30, Math.max(0, Number(e.target.value))) * 1000) })} /></div>
           </div>
-          <label className="label" htmlFor="sd" style={{ marginTop: 12 }}>Description</label><textarea id="sd" className="input" value={f.description ?? ''} onChange={(e) => setF({ ...f, description: e.target.value })} />
+          <label className="label" htmlFor="sd" style={{ marginTop: 12 }}>Description</label><textarea id="sd" className="input" rows={3} maxLength={300} style={{ resize: 'none', height: 92 }} value={f.description ?? ''} onChange={(e) => setF({ ...f, description: e.target.value })} />
+          <div className="muted" style={{ fontSize: 12, textAlign: 'right' }}>{(f.description ?? '').length}/300</div>
           <div className="label" style={{ marginTop: 14 }}>Opening hours (Pakistan time · close before open = past midnight · 00:00–00:00 = 24 h)</div>
           {DAY_NAMES.map((d, i) => (
             <div key={d} className="row" style={{ marginBottom: 6 }}><span style={{ width: 110 }}>{d}</span>
@@ -96,8 +99,8 @@ function PhoneCard() {
           : <span className="chip" style={{ background: 'var(--coral-tint)', color: '#8E1B1F' }}><CircleAlert size={13} aria-hidden /> Missing or wrong</span>}</div>
       <p className="muted" style={{ margin: '6px 0 12px', fontSize: 14 }}>The number on duty right now. Riders and customers tap it to call you — change it whenever a different phone is at the counter.</p>
       <div className="row" style={{ gap: 10 }}>
-        <input className="input tabular" style={{ flex: 1, fontSize: 18, letterSpacing: '.02em' }} inputMode="tel" autoComplete="tel" placeholder="0300 1234567" aria-label="Active phone number" maxLength={16}
-          value={v} onChange={(e) => { setV(e.target.value.replace(/[^\d+\s-]/g, '')); setMsg('') }} />
+        <input className="input tabular" style={{ flex: 1, fontSize: 18, letterSpacing: '.02em' }} inputMode="tel" autoComplete="tel" placeholder="03001234567" aria-label="Active phone number" maxLength={11}
+          value={v} onChange={(e) => { setV(phoneInput(e.target.value)); setMsg('') }} />
         <button className="btn btn-primary" disabled={busy || !changed} style={{ minWidth: 120 }}>{busy ? <><Loader2 size={16} className="spin" aria-hidden /> Saving</> : 'Save number'}</button>
       </div>
       {(err || msg) && <div className={err ? 'err' : 'chip'} role="status" style={{ marginTop: 10, ...(msg ? { background: 'var(--green-tint)', color: 'var(--green-deep)', padding: 10 } : {}) }}>{err ? <><CircleAlert size={16} aria-hidden />{err}</> : <><CircleCheck size={16} aria-hidden />{msg}</>}</div>}
@@ -137,9 +140,9 @@ function Staff() {
       <table className="t" style={{ marginTop: 8 }}><tbody>{list.map((s) => <tr key={s.user_id}><td>{s.profiles?.full_name ?? '—'}</td><td style={{ textTransform: 'capitalize' }}>{s.role}</td>
         <td style={{ textAlign: 'right' }}>{s.role !== 'owner' && <button className="btn btn-ghost btn-sm" aria-label="Remove" onClick={async () => { try { await fn('restaurant-admin', { action: 'remove_staff', restaurant_id: r.id, user_id: s.user_id }); load() } catch (e) { setErr(errorText(e)) } }}><Trash2 size={14} /></button>}</td></tr>)}</tbody></table>
       <form className="grid4" style={{ marginTop: 12, alignItems: 'end' }} onSubmit={async (e) => { e.preventDefault(); setErr(''); try { await fn('restaurant-admin', { action: 'add_staff', restaurant_id: r.id, ...f }); setF({ email: '', password: '', full_name: '', role: 'cashier' }); load() } catch (e) { setErr(errorText(e)) } }}>
-        <input className="input" placeholder="Name" aria-label="Staff name" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
+        <input className="input" placeholder="Name" aria-label="Staff name" maxLength={60} value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
         <input className="input" placeholder="Email" aria-label="Staff email" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <input className="input" placeholder="Password (8+)" aria-label="Staff password" type="password" minLength={8} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        <input className="input" placeholder="Password (8+)" aria-label="Staff password" type="password" minLength={8} maxLength={72} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
         <div className="row"><select className="input" aria-label="Role" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="cashier">Cashier</option><option value="manager">Manager</option></select><button className="btn btn-primary" aria-label="Add staff"><Plus size={16} /></button></div>
       </form>
       {err && <div className="err" role="alert" style={{ marginTop: 10 }}><CircleAlert size={16} aria-hidden />{err}</div>}
@@ -168,7 +171,7 @@ function Pictures() {
     const { error } = await sb.from('restaurants').update({ [kind]: null }).eq('id', r.id)
     if (error) setErr(errorText(error)); else reload()
   }
-  const Slot = ({ kind, title, hint, wide }: { kind: 'cover_url' | 'logo_url'; title: string; hint: string; wide?: boolean }) => (
+  const slot = ({ kind, title, hint, wide }: { kind: 'cover_url' | 'logo_url'; title: string; hint: string; wide?: boolean }) => (
     <div>
       <div className="label">{title}</div>
       <label className={`pic-drop ${busy === kind ? 'uploading' : ''}`} aria-busy={busy === kind} style={{ aspectRatio: wide ? '16 / 7' : '1 / 1', backgroundImage: busy === kind && preview ? `url(${preview})` : r[kind] ? `url(${r[kind]})` : undefined }}>
@@ -185,8 +188,8 @@ function Pictures() {
     <div className="card" style={{ padding: 18 }}>
       <b>Pictures customers see</b>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2.2fr) minmax(0,1fr)', gap: 16, marginTop: 12 }}>
-        <Slot kind="cover_url" title="Background picture" hint="Shown behind your name on your page and card. Wide photo works best." wide />
-        <Slot kind="logo_url" title="Logo" hint="Square works best." />
+        {slot({ kind: 'cover_url', title: 'Background picture', hint: 'Shown behind your name on your page and card. Wide photo works best.', wide: true })}
+        {slot({ kind: 'logo_url', title: 'Logo', hint: 'Square works best.' })}
       </div>
       {err && <div className="err" role="alert" style={{ marginTop: 10 }}><CircleAlert size={16} aria-hidden />{err}</div>}
     </div>

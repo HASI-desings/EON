@@ -1,5 +1,6 @@
+import { clampNum, phoneInput } from '../lib/validate'
 import { formatRs, maskPhone } from '@eon/shared'
-import { AnimatedItem, SpotlightCard } from '@eon/ui/web'
+import { AnimatedItem, SpotlightCard, ask } from '@eon/ui/web'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Banknote, CircleAlert, Copy, KeyRound, Plus, ShieldOff, X } from 'lucide-react'
 import QRCode from 'qrcode'
@@ -61,7 +62,7 @@ export function Riders() {
                     {canManage && <div className="row" style={{ marginTop: 14, flexWrap: 'wrap' }}>
                       {due && <button className="btn btn-green btn-sm" onClick={() => act(() => rpc('mark_cash_handover', { p_rider: x.id }))}>Cash received</button>}
                       <button className="btn btn-ghost btn-sm" onClick={() => act(async () => setCode({ name: x.full_name, code: await rpc('reset_rider_code', { p_rider: x.id }) }))}><KeyRound size={14} aria-hidden /> New code</button>
-                      {!x.revoked_at && <button className="btn btn-danger btn-sm" onClick={() => confirm(`Remove ${x.full_name}? Their rider account and details are deleted and the Rider app signs out within seconds.`) && act(() => rpc('revoke_rider', { p_rider: x.id }))}><ShieldOff size={14} aria-hidden /> Remove</button>}
+                      {!x.revoked_at && <button className="btn btn-danger btn-sm" onClick={async () => { if (await ask({ title: `Remove ${x.full_name}?`, body: 'Their rider account and details are deleted and the Rider app signs out within seconds.', confirm: 'Remove rider', danger: true })) act(() => rpc('revoke_rider', { p_rider: x.id })) }}><ShieldOff size={14} aria-hidden /> Remove</button>}
                     </div>}
                   </SpotlightCard>
                 </AnimatedItem>)
@@ -102,16 +103,16 @@ function AddRider({ onClose, onCreated }: { onClose: () => void; onCreated: (nam
       <motion.div className="drawer-bg" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
       <motion.form className="card modal" noValidate onSubmit={save} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.2 }}>
         <div className="row between"><h2 style={{ margin: 0 }}>Add rider</h2><button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
-        <label className="label" htmlFor="rn" style={{ marginTop: 14 }}>Full name</label><input id="rn" className="input" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
+        <label className="label" htmlFor="rn" style={{ marginTop: 14 }}>Full name</label><input id="rn" className="input" maxLength={60} value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
         <div className="grid2" style={{ marginTop: 12 }}>
-          <div><label className="label" htmlFor="rp">Phone</label><input id="rp" className="input" placeholder="0300 1234567" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
-          <div><label className="label" htmlFor="rb">Bike number</label><input id="rb" className="input" value={f.bike_number} onChange={(e) => setF({ ...f, bike_number: e.target.value })} /></div>
+          <div><label className="label" htmlFor="rp">Phone</label><input id="rp" className="input" placeholder="03001234567" inputMode="numeric" maxLength={11} value={f.phone} onChange={(e) => setF({ ...f, phone: phoneInput(e.target.value) })} /></div>
+          <div><label className="label" htmlFor="rb">Bike number</label><input id="rb" className="input" maxLength={12} value={f.bike_number} onChange={(e) => setF({ ...f, bike_number: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, '') })} /></div>
         </div>
         <div className="label" style={{ marginTop: 12 }}>Pay</div>
         <div className="seg"><button type="button" className={f.pay_type === 'salary' ? 'on' : ''} onClick={() => setF({ ...f, pay_type: 'salary' })}>Salary</button><button type="button" className={f.pay_type === 'per_delivery' ? 'on' : ''} onClick={() => setF({ ...f, pay_type: 'per_delivery' })}>Per delivery</button></div>
         {f.pay_type === 'per_delivery'
-          ? <div style={{ marginTop: 12 }}><label className="label" htmlFor="rr">How much per delivery? (Rs)</label><input id="rr" className="input" type="number" inputMode="numeric" min={10} max={5000} required placeholder="e.g. 100" value={f.per_delivery_rate} onChange={(e) => setF({ ...f, per_delivery_rate: e.target.value })} /></div>
-          : <div style={{ marginTop: 12 }}><label className="label" htmlFor="rs">Monthly salary (Rs)</label><input id="rs" className="input" type="number" inputMode="numeric" min={1000} max={500000} required placeholder="e.g. 25000" value={f.salary_monthly} onChange={(e) => setF({ ...f, salary_monthly: e.target.value })} /></div>}
+          ? <div style={{ marginTop: 12 }}><label className="label" htmlFor="rr">How much per delivery? (Rs)</label><input id="rr" className="input" type="number" inputMode="numeric" min={10} max={5000} required placeholder="e.g. 100" value={f.per_delivery_rate} onChange={(e) => setF({ ...f, per_delivery_rate: clampNum(e.target.value, 0, 5000) })} /></div>
+          : <div style={{ marginTop: 12 }}><label className="label" htmlFor="rs">Monthly salary (Rs)</label><input id="rs" className="input" type="number" inputMode="numeric" min={1000} max={500000} required placeholder="e.g. 25000" value={f.salary_monthly} onChange={(e) => setF({ ...f, salary_monthly: clampNum(e.target.value, 0, 500000) })} /></div>}
         {err && <div className="err" role="alert" style={{ marginTop: 12 }}><CircleAlert size={16} aria-hidden />{err}</div>}
         <button className="btn btn-primary" style={{ width: '100%', marginTop: 18 }} disabled={busy}>{busy ? 'Creating…' : 'Create rider & get join code'}</button>
       </motion.form>

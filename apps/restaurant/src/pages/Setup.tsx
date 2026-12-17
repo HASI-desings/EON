@@ -5,7 +5,7 @@ import { CircleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useRestaurant } from '../App'
 import { errorText, sb } from '../lib/sb'
-import { checkRestaurant, phoneOk } from '../lib/validate'
+import { checkRestaurant, phoneInput, phoneOk } from '../lib/validate'
 import { LocationPicker, geocodeArea } from '../components/LocationPicker'
 
 /** First-run wizard: where you are, when you're open, how you deliver. */
@@ -52,7 +52,7 @@ export function Setup() {
   const steps = [
     <div key="where"><h2>Where is {r.name}?</h2>
       <label className="label" htmlFor="pn">Restaurant phone (riders &amp; customers call this)</label>
-      <input id="pn" className="input" inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="0300 1234567" />
+      <input id="pn" className="input" inputMode="numeric" autoComplete="tel" maxLength={11} value={f.phone} onChange={(e) => setF({ ...f, phone: phoneInput(e.target.value) })} placeholder="03001234567" />
       <label className="label" htmlFor="ar" style={{ marginTop: 12 }}>Area {finding && <span className="muted" style={{ fontWeight: 500 }}>· finding exact spot…</span>}</label>
       <select id="ar" className="input" value={f.area_id} onChange={(e) => pickArea(e.target.value)}><option value="">Choose…</option>{areas.map((a) => <option key={a.id} value={a.id}>{a.zone_name} · {a.name}</option>)}</select>
       <label className="label" htmlFor="ad" style={{ marginTop: 12 }}>Street address & landmark</label><input id="ad" className="input" value={f.address_line} onChange={(e) => setF({ ...f, address_line: e.target.value })} placeholder="Railway Road, near Jamia Masjid" />
@@ -71,10 +71,10 @@ export function Setup() {
     </div>,
     <div key="how"><h2>How do you deliver?</h2>
       <div className="grid2">
-        <div><label className="label" htmlFor="pt">Usual prep time (min)</label><input id="pt" className="input" type="number" inputMode="numeric" value={f.prep_time_min} onChange={(e) => setF({ ...f, prep_time_min: e.target.value === '' ? NaN : Number(e.target.value) })} /></div>
-        <div><label className="label" htmlFor="rd">Delivery radius (km)</label><input id="rd" className="input" type="number" inputMode="decimal" step={0.5} value={Number.isFinite(f.delivery_radius_m) ? f.delivery_radius_m / 1000 : ''} onChange={(e) => setF({ ...f, delivery_radius_m: e.target.value === '' ? NaN : Math.round(Number(e.target.value) * 1000) })} /></div>
-        <div><label className="label" htmlFor="mo">Minimum order (Rs)</label><input id="mo" className="input" type="number" inputMode="numeric" value={f.min_order} onChange={(e) => setF({ ...f, min_order: e.target.value === '' ? NaN : Number(e.target.value) })} /></div>
-        <div><label className="label" htmlFor="cu">Cuisines (comma separated)</label><input id="cu" className="input" value={f.cuisines} onChange={(e) => setF({ ...f, cuisines: e.target.value })} placeholder="Burgers, Fast Food" /></div>
+        <div><label className="label" htmlFor="pt">Usual prep time (min)</label><input id="pt" className="input" type="number" inputMode="numeric" min={5} max={120} value={Number.isFinite(f.prep_time_min) ? f.prep_time_min : ''} onChange={(e) => setF({ ...f, prep_time_min: e.target.value === '' ? NaN : Math.min(120, Math.max(0, Math.round(Number(e.target.value)))) })} /></div>
+        <div><label className="label" htmlFor="rd">Delivery radius (km)</label><input id="rd" className="input" type="number" inputMode="decimal" step={0.5} min={0.5} max={30} value={Number.isFinite(f.delivery_radius_m) ? f.delivery_radius_m / 1000 : ''} onChange={(e) => setF({ ...f, delivery_radius_m: e.target.value === '' ? NaN : Math.round(Math.min(30, Math.max(0, Number(e.target.value))) * 1000) })} /></div>
+        <div><label className="label" htmlFor="mo">Minimum order (Rs)</label><input id="mo" className="input" type="number" inputMode="numeric" min={0} max={50000} step={10} value={Number.isFinite(f.min_order) ? f.min_order : ''} onChange={(e) => setF({ ...f, min_order: e.target.value === '' ? NaN : Math.min(50000, Math.max(0, Math.round(Number(e.target.value)))) })} /></div>
+        <div><label className="label" htmlFor="cu">Cuisines (comma separated)</label><input id="cu" className="input" maxLength={80} value={f.cuisines} onChange={(e) => setF({ ...f, cuisines: e.target.value })} placeholder="Burgers, Fast Food" /></div>
       </div>
       <p className="muted">Next: activate your restaurant with a code from EON, then add your riders and menu.</p>
     </div>,
