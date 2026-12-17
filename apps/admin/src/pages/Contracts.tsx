@@ -1,7 +1,8 @@
 import { ask } from '@eon/ui/web'
-import { CircleAlert, CircleCheck, FilePlus2, FileSignature, Printer, Save, Trash2, Ban } from 'lucide-react'
+import { CircleAlert, CircleCheck, Download, FilePlus2, FileSignature, Printer, Save, Trash2, Ban } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Head } from '../App'
+import { contractPdf } from '../lib/contractPdf'
 import { agreementNo, contractHtml, fmtDate, pkr, registration, type ContractData } from '../lib/contractDoc'
 import { errorText, sb, useLive } from '../lib/sb'
 
@@ -92,6 +93,15 @@ export function Contracts() {
     if (error) setErr(errorText(error)); else { setF({ ...BLANK, start_date: today() }); setDirty(false); load() }
   }
   const print = () => { const w = frame.current?.contentWindow; if (w) { w.focus(); w.print() } }
+  // Saves a real PDF file: downloads on a computer, opens "Save to Files" on iPhone / iPad.
+  async function savePdf() {
+    setBusy('pdf'); setErr('')
+    try {
+      const who = (f.company_name || 'Blank').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      const how = await contractPdf(html, `ProSol-Agreement-${f.no ? agreementNo(f.no) : 'draft'}-${who}.pdf`)
+      setMsg(how === 'downloaded' ? 'PDF saved to your Downloads' : 'PDF ready')
+    } catch (e) { setErr(`Could not make the PDF: ${(e as Error).message}`) } finally { setBusy('') }
+  }
   function linkCompany(id: string) {
     const c = companies.find((x) => x.id === id)
     setF((x) => ({ ...x, restaurant_id: id || null, ...(c && !x.company_name ? { company_name: c.name } : {}),
@@ -180,7 +190,9 @@ export function Contracts() {
         </div>
 
         <div className="card" style={{ padding: 12, position: 'sticky', top: 12 }}>
-          <div className="row between" style={{ marginBottom: 8 }}><b>Preview</b><button className="btn btn-primary btn-sm" onClick={print}><Printer size={15} aria-hidden /> Print / Save PDF</button></div>
+          <div className="row between" style={{ marginBottom: 8 }}><b>Preview</b><div className="row" style={{ gap: 6 }}>
+            <button className="btn btn-ghost btn-sm" onClick={print}><Printer size={15} aria-hidden /> Print</button>
+            <button className="btn btn-primary btn-sm" onClick={savePdf} disabled={busy === 'pdf'}><Download size={15} aria-hidden /> {busy === 'pdf' ? 'Making PDF…' : 'Save PDF'}</button></div></div>
           <iframe ref={frame} title="Agreement preview" srcDoc={html} style={{ width: '100%', height: 'calc(100vh - 150px)', border: 0, borderRadius: 12, background: '#EDEDF0' }} />
         </div>
       </div>
