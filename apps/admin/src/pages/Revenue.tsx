@@ -8,7 +8,7 @@ import { Customers } from './Dashboard'
 
 type Charge = { id: string; kind: 'registration' | 'monthly' | 'platform_fee'; period: string; amount: number; due_on: string; status: 'due' | 'paid' | 'waived'; paid_at: string | null }
 type Company = { id: string; name: string; status: string; phone: string | null; owed: number; running_platform_fee: number; charges: Charge[]
-  contract: { id: string; no: number; monthly_fee: number; due_day: number; start_date: string; status: string } | null }
+  contract: { id: string; no: number; monthly_fee: number; due_day: number; start_date: string; status: string; pricing_plan?: 'monthly' | 'per_order'; platform_fee_per_order?: number } | null }
 type Rev = { outstanding: number; upcoming: number; received_month: number; received_all: number; running_platform_fee: number; companies: Company[] }
 
 const KIND = { registration: 'Registration fee', monthly: 'Monthly fee', platform_fee: 'Platform fees' } as const
@@ -76,7 +76,7 @@ export function Revenue() {
               <div key={co.id} className="card" style={{ padding: 18 }}>
                 <div className="row between" style={{ flexWrap: 'wrap', gap: 10 }}>
                   <div><b style={{ fontSize: 17 }}>{co.name}</b>
-                    <div className="muted" style={{ fontSize: 13 }}>{co.contract ? `Agreement A-${String(co.contract.no).padStart(5, '0')} · ${formatRs(co.contract.monthly_fee)}/month · due on the ${co.contract.due_day}${co.contract.status === 'ended' ? ' · ended' : ''}` : 'No signed agreement — only platform fees are tracked'}
+                    <div className="muted" style={{ fontSize: 13 }}>{co.contract ? `Agreement A-${String(co.contract.no).padStart(5, '0')} · ${co.contract.pricing_plan === 'per_order' ? `${formatRs(co.contract.platform_fee_per_order ?? 20)} per order` : `${formatRs(co.contract.monthly_fee)}/month`} · due on the ${co.contract.due_day}${co.contract.status === 'ended' ? ' · ended' : ''}` : 'No signed agreement — only platform fees are tracked'}
                       {co.running_platform_fee > 0 && ` · platform fees this month so far ${formatRs(co.running_platform_fee)}`}</div></div>
                   <div className="row" style={{ gap: 10 }}>
                     <div style={{ textAlign: 'right' }}><div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>Owes now</div>

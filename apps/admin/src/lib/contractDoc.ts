@@ -30,6 +30,8 @@ export type ContractData = {
   featured_fee?: number | null
   featured_days?: number | null
   payment_method?: 'bank' | 'wallet' | null
+  /** how ProSol is paid: a fixed monthly fee, or its platform fee on every order (null = blank form, tick one) */
+  pricing_plan?: 'monthly' | 'per_order' | null
   payment_details?: string | null
   court_city?: string | null
   eon_signatory?: string | null
@@ -69,22 +71,31 @@ export function contractHtml(c: ContractData) {
   const monthly = num(c.monthly_fee), pf = num(c.platform_fee_per_order) ?? 20
   const grace = num(c.grace_days) ?? 5, minTerm = num(c.min_term_months), notice = num(c.notice_days) ?? 30
   const featured = !!c.featured, fFee = num(c.featured_fee), fDays = num(c.featured_days) ?? 30
-  const total = reg.net !== null && monthly !== null ? reg.net + monthly + (featured ? fFee ?? 0 : 0) : null
+  const plan = c.pricing_plan ?? null, isMonthly = plan === 'monthly', isPerOrder = plan === 'per_order'
+  const firstMonth = isMonthly ? monthly : isPerOrder ? 0 : null
+  const total = reg.net !== null && firstMonth !== null ? reg.net + firstMonth + (featured ? fFee ?? 0 : 0) : null
+  const tick = (on: boolean) => `<span class="box">${on ? '✓' : ''}</span>`
+  const late = `Unpaid ${grace} days after the due date, the Company may be hidden until paid.`
+  const planTerm = isMonthly
+    ? `Monthly plan: ${amount(monthly)} paid in advance by the ${dayOf(c.due_day)} of each month. No per-order fee is owed to ProSol. ${late} No refunds for part months.`
+    : isPerOrder
+      ? `Per-order plan: no monthly fee. ProSol earns ${pkr(pf)} on every completed order, paid by the customer and collected by the Company’s riders; the Company pays each month’s total by the ${dayOf(c.due_day)} of the next month, as per ProSol’s records. ${late}`
+      : `The Company chooses one plan above. <b>Monthly:</b> the monthly fee is paid in advance by the ${dayOf(c.due_day)} of each month, with no per-order fee. <b>Per order:</b> no monthly fee; ProSol earns ${pkr(pf)} on every completed order, collected by the Company’s riders and paid by the ${dayOf(c.due_day)} of the next month. ${late}`
+  const early = isPerOrder ? '' : isMonthly ? ' Leaving early: pay the rest of the minimum period.' : ' Leaving the monthly plan early: pay the rest of the minimum period.'
   const founder = has(c.eon_signatory) ? esc(c.eon_signatory) : PROSOL.founder
 
   const terms: [string, string][] = [
     ['Service', `ProSol lists the Company in the ProSol ordering app (EON), sends it customer orders, and gives it the ProSol business app and WhatsApp support. ProSol does not promise any number of orders or sales.`],
     ['Registration fee', `Paid once before going live; not refundable.${reg.waived ? ' Waived in full for this agreement — nothing was paid.' : ''} A discount must be paid back if the Company leaves before the minimum period.`],
-    ['Monthly fee', `Paid in advance by the ${dayOf(c.due_day)} of each month. Unpaid ${grace} days after that, the Company may be hidden until paid. No refunds for part months.`],
-    ['Platform fee', `Customers pay ${pkr(pf)} per order. The Company’s riders collect it for ProSol; the Company pays each month’s total by the ${dayOf(c.due_day)} of the next month, as per ProSol’s records.`],
+    ['Pricing plan', planTerm],
     ['Featured listing', `Optional paid extra for the agreed days; not refunded once started; no guarantee of more orders.`],
     ['Changes to the app', `The Company may request changes but cannot require them. ProSol alone decides, may charge for custom work, and may change its apps and rules at any time.`],
     ['Company responsibilities', `Quality, hygiene and safety of its food or products; halal and allergy information; licences; correct prices and stock; quick order handling; and its riders, including accidents and damage. It pays refunds for its own mistakes.`],
     ['Data, reviews and branding', `Customer details belong to ProSol and are used only to deliver orders. Reviews are not removed on request. ProSol may show the Company’s name, logo and photos. The Company is responsible for its own logins.`],
     ['Pause or removal', `For unpaid money, many rejected or cancelled orders, complaints, fake orders, misconduct, or breaking the law or this agreement.`],
-    ['Liability', `ProSol is not liable for downtime, lost profit or customer actions; at most it owes the fees paid in the last 3 months. The Company covers claims caused by its food, riders or staff.`],
+    ['Servers and liability', `ProSol is responsible for keeping its servers and apps running: if they go down, that is ProSol’s responsibility and ProSol fixes it as fast as possible. ProSol is not liable for customer actions; its total liability is at most the fees paid in the last 3 months. The Company covers claims caused by its food, riders or staff.`],
     ['Price changes', `With ${notice} days’ notice; the Company may leave when the notice ends.`],
-    ['Length and ending', `Renews monthly; minimum ${minTerm === null ? line(40) : minTerm} months. Either side ends it with ${notice} days’ written notice (WhatsApp counts). Leaving early: pay the rest of the minimum period. Nothing is refunded; all money owed is paid on ending.`],
+    ['Length and ending', `Renews monthly; minimum ${minTerm === null ? line(40) : minTerm} months. Either side ends it with ${notice} days’ written notice (WhatsApp counts). ${early ? early.trim() + ' ' : ''}Nothing is refunded; all money owed is paid on ending.`],
     ['Taxes and disputes', `Fees exclude government taxes. Disputes: talk first for 15 days, then arbitration or the courts of ${esc(c.court_city || 'Narowal')}, under Pakistani law. This is the whole agreement; changes must be in writing.`],
   ]
 
@@ -118,7 +129,7 @@ export function contractHtml(c: ContractData) {
   .fill { display: inline-block; border-bottom: .6px solid #B4B4BA; height: .9em; vertical-align: -1px; }
   .box { display: inline-block; width: 8px; height: 8px; border: 1px solid #1d1d1f; margin-right: 6px; vertical-align: -1px; }
   ol { margin: 2px 0 0; padding-left: 16px; column-count: 2; column-gap: 20px; font-size: 7.7pt; line-height: 1.34; } li { margin: 0 0 3px; padding-left: 1px; break-inside: avoid; } li b { font-weight: 700; }
-  .sign { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 16px; margin-top: 14px; page-break-inside: avoid; }
+  .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; margin-top: 14px; page-break-inside: avoid; }
   .sig { border-bottom: .7px solid #1d1d1f; height: 30px; margin-bottom: 3px; }
   .sign div div.t { line-height: 1.4; font-size: 7.8pt; } .sign .t b { font-size: 8.6pt; } .sign .t span { color: #8A8A90; }
   .foot { display: none; margin-top: 30px; font-size: 7.5pt; color: #8A8A90; }
@@ -144,6 +155,7 @@ export function contractHtml(c: ContractData) {
         <span class="k">Agreement</span><span class="v">${no ? esc(no) : line(110)}</span>
         <span class="k">Business type</span><span class="v">${esc(type)}</span>
         <span class="k">Start date</span><span class="v">${has(c.start_date) ? esc(fmtDate(c.start_date)) : line(110)}</span>
+        <span class="k">Pricing plan</span><span class="v">${isMonthly ? 'Monthly fee' : isPerOrder ? 'Fee per order' : `${tick(false)}Monthly &nbsp; ${tick(false)}Per order`}</span>
         <span class="k">Minimum period</span><span class="v">${minTerm === null ? line(26) : minTerm} months</span>
       </div>
     </div>
@@ -154,14 +166,14 @@ export function contractHtml(c: ContractData) {
     <tbody>
       ${row('Registration fee', 'One time · not refundable', 'On signing', amount(reg.fee))}
       ${reg.pct > 0 && reg.fee !== null ? row(`Registration discount (${reg.pct}%)`, reg.waived ? 'Waived in full — nothing paid for registration' : '', 'On signing', `− ${pkr(reg.off)}`) : ''}
-      ${row('Monthly fee', 'Paid in advance', `By the ${dayOf(c.due_day)} of each month`, amount(monthly))}
-      ${row('Platform fee', 'Paid by customers on each order · collected by the Company for ProSol', `Monthly total by the ${dayOf(c.due_day)} of the next month`, `${pkr(pf)} / order`)}
+      ${isPerOrder ? '' : row(`${plan ? '' : tick(false)}Monthly fee${plan ? '' : ' — plan A'}`, `Paid in advance${plan ? '' : ' · no fee per order'}`, `By the ${dayOf(c.due_day)} of each month`, amount(monthly))}
+      ${isMonthly ? '' : row(`${plan ? '' : tick(false)}Platform fee per order${plan ? '' : ' — plan B'}`, `No monthly fee · paid by customers on each order, collected by the Company’s riders for ProSol`, `Monthly total by the ${dayOf(c.due_day)} of the next month`, `${pkr(pf)} / order`)}
       ${featured ? row('Featured listing', 'Optional', `${fDays} days`, amount(fFee)) : ''}
     </tbody>
   </table>
   <div class="totals">
     <div><span>Registration (after discount)</span><span>${reg.waived ? 'Waived' : reg.net === null ? `PKR ${line(56)}` : pkr(reg.net)}</span></div>
-    <div><span>First month</span><span>${amount(monthly, 56)}</span></div>
+    ${isPerOrder ? '' : `<div><span>First month${plan ? '' : ' (plan A)'}</span><span>${amount(monthly, 56)}</span></div>`}
     ${featured ? `<div><span>Featured listing</span><span>${amount(fFee, 56)}</span></div>` : ''}
     <div class="grand"><span>Due on signing</span><span>${total === null ? `PKR ${line(60)}` : pkr(total)}</span></div>
   </div>
@@ -180,8 +192,6 @@ export function contractHtml(c: ContractData) {
   <div class="sign">
     <div><div class="cap">For ProSol</div><div class="sig"></div><div class="t"><b>${founder}</b><br/><span>Founder, ProSol</span><br/>Date: ${line()}</div></div>
     <div><div class="cap">For the Company</div><div class="sig"></div><div class="t"><b>${has(c.client_name) ? esc(c.client_name) : `Name: ${line()}`}</b><br/><span>CNIC: ${has(c.client_cnic) ? esc(cnic(c.client_cnic)) : line()}</span><br/>Date: ${line()}</div></div>
-    <div><div class="cap">Witness 1</div><div class="sig"></div><div class="t">Name: ${line()}<br/>CNIC: ${line()}</div></div>
-    <div><div class="cap">Witness 2</div><div class="sig"></div><div class="t">Name: ${line()}<br/>CNIC: ${line()}</div></div>
   </div>
   <div class="foot">PROSOL · Agreement ${esc(no)} · v1</div>
   </div><script>(function(){var fit=function(){document.body.style.zoom=Math.min(1,(innerWidth-16)/820)};fit();addEventListener('resize',fit);addEventListener('beforeprint',function(){document.body.style.zoom=1});addEventListener('afterprint',fit)})()</script></body></html>`

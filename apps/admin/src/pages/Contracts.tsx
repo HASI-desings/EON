@@ -12,7 +12,7 @@ const BLANK: Row = {
   company_type: 'restaurant', company_name: '', client_name: '', client_cnic: '', client_phone: '', client_email: '', location: '',
   start_date: today(), registration_fee: 0, registration_discount_pct: 0, monthly_fee: 0, due_day: 5, grace_days: 5,
   min_term_months: 3, notice_days: 30, platform_fee_per_order: 20, featured: false, featured_fee: 0, featured_days: 30,
-  payment_method: 'bank', payment_details: '', court_city: 'Narowal', eon_signatory: 'Hussnain Sohail', notes: '', status: 'draft', restaurant_id: null,
+  pricing_plan: 'monthly', payment_method: 'bank', payment_details: '', court_city: 'Narowal', eon_signatory: 'Hussnain Sohail', notes: '', status: 'draft', restaurant_id: null,
 }
 const COLS = Object.keys(BLANK).filter((k) => k !== 'status') as (keyof Row)[]
 const digits = (v: string, n: number) => v.replace(/\D/g, '').slice(0, n)
@@ -143,14 +143,16 @@ export function Contracts() {
               <div className="row" style={{ marginTop: 6, gap: 8 }}><span className="muted" style={{ fontSize: 13 }}>Custom %</span><input className="input tabular" style={{ width: 80 }} inputMode="numeric" maxLength={3} value={String(f.registration_discount_pct ?? 0)} onChange={(e) => set('registration_discount_pct', int(e.target.value, 100))} />
                 <span style={{ marginLeft: 'auto', fontWeight: 700, fontSize: 14 }}>{reg.waived ? 'Waived — nothing paid' : reg.net !== null ? `Pays ${pkr(reg.net)}` : ''}</span></div>
             </div>
-            {field('Monthly fee', money('monthly_fee'))}
+            {field('How the company pays ProSol', seg('pricing_plan', [['monthly', 'Monthly fee'], ['per_order', 'Fee per order']]),
+              f.pricing_plan === 'per_order' ? 'No monthly fee — ProSol earns the platform fee on every completed order.' : 'A fixed fee every month — no fee per order.')}
+            {f.pricing_plan !== 'per_order' && field('Monthly fee', money('monthly_fee'))}
             <div className="grid2" style={{ gap: 10 }}>
               {field('Due day of month', small('due_day', 28, 1), '1–28')}
               {field('Grace days', small('grace_days', 30), 'Before hiding')}
               {field('Minimum period (months)', small('min_term_months', 36))}
               {field('Notice (days)', small('notice_days', 180))}
             </div>
-            {field('Platform fee per order', money('platform_fee_per_order', 10000), 'Paid by customers, collected by the company’s riders.')}
+            {f.pricing_plan === 'per_order' && field('Platform fee per order', money('platform_fee_per_order', 10000), 'Paid by customers, collected by the company’s riders.')}
             <div className="row between"><b style={{ fontSize: 14 }}>Featured listing</b><button type="button" className={`toggle ${f.featured ? 'on' : ''}`} role="switch" aria-checked={!!f.featured} aria-label="Featured listing" onClick={() => set('featured', !f.featured)} /></div>
             {f.featured && <div className="grid2" style={{ gap: 10 }}>{field('Featured fee', money('featured_fee'))}{field('For how many days', small('featured_days', 365, 1))}</div>}
           </div>
