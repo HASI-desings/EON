@@ -6,13 +6,13 @@ import * as Font from 'expo-font'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { AppState, Platform, Pressable, Text, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { IntroSplash, introPending, markIntroPlayed } from '../src/IntroSplash'
 import { profileComplete, useMe } from '../src/profile'
 import { registerPush } from '../src/push'
-import { useSession } from '../src/sb'
+import { rpc, sb, useSession } from '../src/sb'
 import { StoreProvider } from '../src/store'
 
 SplashScreen.preventAutoHideAsync().catch(() => {})
@@ -33,6 +33,18 @@ function Gate() {
     else if (session && !needsProfile && (top === 'login' || top === 'language' || top === 'complete-profile' || !top)) router.replace('/(tabs)')
   }, [waiting, session, needsProfile, chosen, seg, router])
   useEffect(() => { if (session?.user) registerPush(session.user.id) }, [session?.user?.id])
+  // Tell the admin which phone this is (Android / iPhone), every launch.
+  useEffect(() => { if (session?.user) rpc('report_app_platform', { p_platform: Platform.OS }).catch(() => {}) }, [session?.user?.id])
+  // "Live now" on the admin dashboard: present only while the app is open in the foreground.
+  // Shares an anonymous random id + platform only — never who the customer is.
+  useEffect(() => {
+    if (!session?.user) return
+    const ch = sb.channel('eon-live', { config: { presence: { key: Math.random().toString(36).slice(2) } } })
+    const track = () => ch.track({ p: Platform.OS }).catch(() => {})
+    ch.subscribe((st) => { if (st === 'SUBSCRIBED' && AppState.currentState === 'active') track() })
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') track(); else ch.untrack().catch(() => {}) })
+    return () => { sub.remove(); sb.removeChannel(ch) }
+  }, [session?.user?.id])
   if (waiting) return <View style={{ flex: 1, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center' }}><Orbit size={72} /></View>
   return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas }, animation: 'slide_from_right', animationDuration: 220 }} />
 }

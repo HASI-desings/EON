@@ -53,6 +53,7 @@ export function Customers({ s }: { s: any }) {
   const total = Number(s.customers ?? 0), android = Number(s.customers_android ?? 0), ios = Number(s.customers_ios ?? 0)
   const other = Math.max(0, total - android - ios)
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0)
+  const live = useLiveCustomers()
   const rows = [
     { k: 'Android', n: android, icon: Smartphone, color: '#3DDC84', tint: 'var(--green-tint)' },
     { k: 'iPhone', n: ios, icon: Apple, color: '#1F1A17', tint: 'rgba(31,26,23,.07)' },
@@ -61,6 +62,11 @@ export function Customers({ s }: { s: any }) {
     <div className="card" style={{ padding: 18, marginTop: 14 }}>
       <div className="row between" style={{ flexWrap: 'wrap', gap: 10 }}>
         <b className="row"><Users size={16} aria-hidden /> Customers</b>
+        <span className="row" aria-live="polite" style={{ gap: 8, padding: '5px 12px', borderRadius: 99, background: 'var(--green-tint)', fontSize: 13, fontWeight: 700 }}>
+          <span aria-hidden style={{ width: 8, height: 8, borderRadius: 99, background: live.all ? '#22C55E' : 'rgba(118,118,128,.5)', boxShadow: live.all ? '0 0 0 4px rgba(34,197,94,.18)' : 'none' }} />
+          {live.all} live now
+          <span className="muted" style={{ fontWeight: 600 }}>· {live.android} Android · {live.ios} iPhone</span>
+        </span>
         <span className="muted" style={{ fontSize: 13 }}>People signed in to the customer app · updates live</span>
       </div>
       <div className="grid3" style={{ marginTop: 12 }}>
@@ -78,4 +84,19 @@ export function Customers({ s }: { s: any }) {
       {other > 0 && <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>{other} not identified yet — they’re counted as soon as they next open the app.</div>}
     </div>
   )
+}
+
+// Customers with the app open right now: each open app joins the 'eon-live' presence channel.
+function useLiveCustomers() {
+  const [n, setN] = useState({ all: 0, android: 0, ios: 0 })
+  useEffect(() => {
+    const ch = sb.channel('eon-live')
+    const sync = () => {
+      const metas = Object.values(ch.presenceState()).map((v: any) => v[0] ?? {})
+      setN({ all: metas.length, android: metas.filter((m: any) => m.p === 'android').length, ios: metas.filter((m: any) => m.p === 'ios').length })
+    }
+    ch.on('presence', { event: 'sync' }, sync).subscribe()
+    return () => { sb.removeChannel(ch) }
+  }, [])
+  return n
 }
