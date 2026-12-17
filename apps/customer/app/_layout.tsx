@@ -6,7 +6,7 @@ import * as Font from 'expo-font'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
-import { View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { registerPush } from '../src/push'
@@ -32,9 +32,12 @@ function Gate() {
 
 export default function Root() {
   // Only the Latin fonts block the first frame; the large Urdu fonts load in the background.
-  const [loaded] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold })
+  const [loaded, fontError] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold })
   useEffect(() => { Font.loadAsync({ NotoNastaliqUrdu_400Regular, NotoNastaliqUrdu_700Bold }).catch(() => {}) }, [])
-  if (!loaded) return null
+  // The logo must never stay up forever: hide it after 5 s whatever happens (slow fonts, no network…).
+  useEffect(() => { const t = setTimeout(() => SplashScreen.hideAsync().catch(() => {}), 5000); return () => clearTimeout(t) }, [])
+  useEffect(() => { if (!configured) SplashScreen.hideAsync().catch(() => {}) }, [])
+  if (!loaded && !fontError) return null // a font that fails to load falls back to the system font
   if (!configured) return <I18nProvider><NotConfigured /></I18nProvider>
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -42,5 +45,20 @@ export default function Root() {
         <I18nProvider><StoreProvider><StatusBar style="dark" /><Gate /></StoreProvider></I18nProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  )
+}
+
+/** Any crash while starting shows this (expo-router) instead of freezing on the logo. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => { SplashScreen.hideAsync().catch(() => {}) }, [])
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.canvas, justifyContent: 'center', padding: 28, gap: 14 }}>
+      <Text style={{ fontSize: 22, fontWeight: '800', color: colors.ink }}>Something went wrong</Text>
+      <Text style={{ fontSize: 15, color: colors.inkSoft }}>EON couldn’t start. Check your internet and try again.</Text>
+      <Text style={{ fontSize: 12, color: colors.inkSoft }} selectable>{String(error?.message ?? error).slice(0, 300)}</Text>
+      <Pressable onPress={() => { retry() }} style={{ backgroundColor: colors.saffron, borderRadius: 16, paddingVertical: 16, alignItems: 'center' }} accessibilityRole="button">
+        <Text style={{ fontSize: 16, fontWeight: '800', color: colors.onSaffron }}>Try again</Text>
+      </Pressable>
+    </View>
   )
 }

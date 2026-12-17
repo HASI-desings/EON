@@ -4,8 +4,12 @@ import { createClient, type Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { AppState } from 'react-native'
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL as string
-const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY as string
+// Public project + publishable key (also in config/public.env). Used when a build has no .env —
+// e.g. built straight from Xcode — so a local build never ships unable to reach the server.
+const FALLBACK_URL = 'https://ulrsdabblzkatshtdtei.supabase.co'
+const FALLBACK_KEY = 'sb_publishable_BS4hUeIU5ouWsJbc3veI7g_Ae7J07RZ'
+const url = (process.env.EXPO_PUBLIC_SUPABASE_URL as string) || FALLBACK_URL
+const key = (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY as string) || FALLBACK_KEY
 /** False when the APK was built without Supabase config — apps show a setup notice instead of crashing. */
 export const configured = Boolean(url && key)
 
