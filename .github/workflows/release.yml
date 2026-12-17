@@ -47,7 +47,7 @@ jobs:
         # retried: plugin-portal / Maven downloads occasionally fail on hosted runners
         run: |
           for i in 1 2 3; do
-            ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Dorg.gradle.jvmargs=-Xmx4g && exit 0
+            ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 -Dorg.gradle.jvmargs=-Xmx4g && exit 0
             echo "::warning::Gradle attempt $i failed, retrying in 30s"; sleep 30
           done
           exit 1
