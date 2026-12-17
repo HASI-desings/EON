@@ -1,0 +1,10 @@
+{
+  "name": "@eon/updater",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "scripts": { "typecheck": "tsc --noEmit -p ." },
+  "dependencies": { "@eon/native": "workspace:*" },
+  "peerDependencies": { "expo": "*", "react": "*", "react-native": "*" }
+}

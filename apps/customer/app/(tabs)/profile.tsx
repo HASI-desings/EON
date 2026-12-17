@@ -1,4 +1,5 @@
 import { Btn, Card, Chip, CountUp, FadeIn, Input, PressableScale, ShinyText, SplitText, Txt, colors, useI18n, ask, tell } from '@eon/native'
+import { UpdateCard } from '@eon/updater'
 import { DOWNLOAD_SITE, formatRs, localPhone } from '@eon/shared'
 import * as Clipboard from 'expo-clipboard'
 import { useFocusEffect, useRouter } from 'expo-router'
@@ -61,6 +62,7 @@ export default function Profile() {
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 60 }}>
         <SplitText text={t('profile')} size={28} />
+        <UpdateCard name="EON" />
         <Card style={{ gap: 12 }}>
           <AvatarButton url={preview ?? p?.avatar_url} busy={uploading} size={88} onPress={changePhoto} />
           <Input label={t('fullName')} value={name} onChangeText={setName} maxLength={60} />

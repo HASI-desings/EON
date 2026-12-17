@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 75
     env:
       HAS_KS: "${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}"
+      # release number → app version 1.0.<n> + Android versionCode <n> (read by the in-app updater)
+      EON_BUILD: '${{ github.run_number }}'
     strategy:
       fail-fast: false
       matrix:
@@ -198,10 +200,25 @@ jobs:
           adb logcat -c
           adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
           sleep 40
-          if adb shell pidof $PKG; then echo "$PKG is running"; exit 0; fi
-          echo "::error title=${{ matrix.out }} crashes on launch::see the log below"
-          adb logcat -d -v time | grep -A40 "FATAL EXCEPTION" | head -80
-          exit 1
+          fail() { echo "::error title=${{ matrix.out }}: $1::see the log below"; adb logcat -d -v time | grep -A40 "FATAL EXCEPTION" | head -80; exit 1; }
+          adb shell pidof $PKG || fail "crashes on launch"
+          echo "$PKG is running"
+          # In-app updater: versionCode = release number, and its parts are in the APK
+          D=$(adb shell dumpsys package $PKG)
+          echo "$D" | grep -q "versionCode=${{ github.run_number }} " || fail "versionCode is not ${{ github.run_number }}"
+          echo "$D" | grep -q "android.permission.REQUEST_INSTALL_PACKAGES" || fail "updater install permission missing"
+          for c in pk.eon.updater.DownloadDoneReceiver pk.eon.updater.UpdatedReceiver pk.eon.updater.UpdaterFileProvider; do
+            echo "$D" | grep -q "$c" || fail "updater part $c missing"
+          done
+          # The updater's receivers must never crash the app
+          adb shell am broadcast -a android.intent.action.DOWNLOAD_COMPLETE -n $PKG/pk.eon.updater.DownloadDoneReceiver --el extra_download_id 12345
+          adb install -r ${{ matrix.out }}   # fires MY_PACKAGE_REPLACED, like a real update
+          sleep 5
+          adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
+          sleep 25
+          adb shell pidof $PKG || fail "stopped after the update check"
+          if adb logcat -d | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG"; then fail "crash in the log"; fi
+          echo "updater checks passed"
           SH
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -252,6 +269,11 @@ jobs:
           Built from ${{ github.sha }}.
           NOTES
           sed -i 's/^          //' notes.md
+          # read by the Android apps' in-app updater (@eon/updater): newest build + its APK links
+          B="https://github.com/${{ github.repository }}/releases/download/${TAG}"
+          printf '{"build":%s,"tag":"%s","android":{"customer":"%s/EON-Customer.apk","rider":"%s/EON-Rider.apk"}}\n' \
+            "${{ github.run_number }}" "$TAG" "$B" "$B" > dist/version.json
+          cat dist/version.json
           # keep only the newest, fully-working release: remove every older release + its tag
           for t in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do gh release delete "$t" --yes --cleanup-tag; done
           gh release create "$TAG" dist/* --target "${{ github.sha }}" --title "EON v1.0 — Final (${TAG})" --notes-file notes.md --latest

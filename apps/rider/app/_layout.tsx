@@ -1,5 +1,6 @@
 import { NotoNastaliqUrdu_400Regular, NotoNastaliqUrdu_700Bold } from '@expo-google-fonts/noto-nastaliq-urdu'
 import { PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, useFonts } from '@expo-google-fonts/plus-jakarta-sans'
+import { AppUpdater } from '@eon/updater'
 import { DialogHost, I18nProvider, NotConfigured, Orbit, colors, configured, tell } from '@eon/native'
 import { Stack, useRouter, useSegments } from 'expo-router'
 import * as Font from 'expo-font'
@@ -63,7 +64,7 @@ export default function Root() {
   useEffect(() => { if (!configured) SplashScreen.hideAsync().catch(() => {}) }, [])
   if (!loaded && !fontError) return null // a font that fails to load falls back to the system font
   if (!configured) return <I18nProvider><NotConfigured /></I18nProvider>
-  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><I18nProvider><StatusBar style="dark" /><Gate /><DialogHost /></I18nProvider></SafeAreaProvider></GestureHandlerRootView>
+  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><I18nProvider><StatusBar style="dark" /><Gate /><DialogHost /><AppUpdater app="rider" name="EON Rider" /></I18nProvider></SafeAreaProvider></GestureHandlerRootView>
 }
 
 /** Any crash while starting shows this (expo-router) instead of freezing on the logo. */

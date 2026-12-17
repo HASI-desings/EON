@@ -1,5 +1,6 @@
 import { Btn, Card, Chip, SplitText, Txt, colors, useI18n, ask } from '@eon/native'
 import { localPhone } from '@eon/shared'
+import { UpdateCard } from '@eon/updater'
 import { LogOut, Phone } from 'lucide-react-native'
 import { Linking, ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -13,6 +14,7 @@ export default function Profile() {
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
         <SplitText text={t('profile')} size={26} />
+        <UpdateCard name="EON Rider" />
         <Card style={{ gap: 6 }}>
           <Txt size={20} weight="black">{rider?.full_name}</Txt>
           <Txt color={colors.inkSoft}>{rider?.phone ? localPhone(rider.phone) : ''} · {rider?.bike_number}</Txt>
