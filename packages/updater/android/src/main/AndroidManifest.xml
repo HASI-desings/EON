@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <application>
+    <!-- Hands the downloaded update to Android's installer -->
+    <provider
+      android:name="pk.eon.updater.UpdaterFileProvider"
+      android:authorities="${applicationId}.eonupdater"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/eon_updater_paths" />
+    </provider>
+    <!-- Download finished while the app was in the background: "Update ready, tap to install" -->
+    <receiver android:name="pk.eon.updater.DownloadDoneReceiver" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.DOWNLOAD_COMPLETE" /></intent-filter>
+    </receiver>
+    <!-- New version installed: "EON is updated" -->
+    <receiver android:name="pk.eon.updater.UpdatedReceiver" android:exported="false">
+      <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+    </receiver>
+  </application>
+</manifest>

@@ -10,6 +10,8 @@ release/
 .expo-shared/
 web-build/
 android/
+# the in-app updater's own native code is source, not a generated project
+!packages/updater/android/
 ios/
 *.tsbuildinfo
 coverage/
