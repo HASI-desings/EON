@@ -32,6 +32,8 @@ export type ContractData = {
   payment_method?: 'bank' | 'wallet' | null
   /** how ProSol is paid: a fixed monthly fee, or its platform fee on every order (null = blank form, tick one) */
   pricing_plan?: 'monthly' | 'per_order' | null
+  /** months after signing before the registration fee is due (0 = pay on signing) */
+  free_trial_months?: number | null
   payment_details?: string | null
   court_city?: string | null
   eon_signatory?: string | null
@@ -68,34 +70,30 @@ export function contractHtml(c: ContractData) {
   const type = TYPE_WORD[c.company_type ?? 'restaurant'] ?? 'Business'
   const biz = type.toLowerCase()
   const reg = registration(c)
-  const monthly = num(c.monthly_fee), pf = num(c.platform_fee_per_order) ?? 20
+  const pf = num(c.platform_fee_per_order) ?? 20
   const grace = num(c.grace_days) ?? 5, minTerm = num(c.min_term_months), notice = num(c.notice_days) ?? 30
   const featured = !!c.featured, fFee = num(c.featured_fee), fDays = num(c.featured_days) ?? 30
-  const plan = c.pricing_plan ?? null, isMonthly = plan === 'monthly', isPerOrder = plan === 'per_order'
-  const firstMonth = isMonthly ? monthly : isPerOrder ? 0 : null
-  const total = reg.net !== null && firstMonth !== null ? reg.net + firstMonth + (featured ? fFee ?? 0 : 0) : null
-  const tick = (on: boolean) => `<span class="box">${on ? '✓' : ''}</span>`
+  // ProSol is paid only the registration fee and the platform fee on each order (no monthly fee).
+  const trial = Math.max(0, num(c.free_trial_months) ?? 0)
+  const total = reg.net !== null ? (trial ? 0 : reg.net) + (featured ? fFee ?? 0 : 0) : null
+  const regWhen = trial ? `${trial} month${trial === 1 ? '' : 's'} after signing` : 'On signing'
   // Terms stay generic: every amount, date and period lives only in the fee table and the details box.
   const late = `If a payment is still unpaid after the grace period, the Company may be hidden until it is paid.`
-  const planTerm = isMonthly
-    ? `Monthly plan: the monthly fee is paid in advance by the due date each month, and no per-order fee is owed to ProSol. ${late} No refunds for part months.`
-    : isPerOrder
-      ? `Per-order plan: no monthly fee. ProSol earns the platform fee on every completed order, paid by the customer and collected by the Company’s riders; the Company pays each month’s total by the due date in the next month, as per ProSol’s records. ${late}`
-      : `The Company chooses one plan above. <b>Monthly:</b> monthly fee paid in advance by the due date, no per-order fee. <b>Per order:</b> no monthly fee; ProSol earns the platform fee on each completed order, collected by the Company’s riders and paid monthly by the due date. ${late}`
-  const early = isPerOrder ? '' : isMonthly ? ' Leaving early: pay the rest of the minimum period.' : ' Leaving the monthly plan early: pay the rest of the minimum period.'
+  const planTerm = `There is no monthly fee. ProSol earns the platform fee on every completed order, paid by the customer and collected by the Company’s riders; the Company pays each month’s total to ProSol by the due date in the next month, as per ProSol’s records, and may not keep it. ${late}`
   const founder = has(c.eon_signatory) ? esc(c.eon_signatory) : PROSOL.founder
 
   const terms: [string, string][] = [
     ['Service', `ProSol lists the Company in the ProSol ordering app (EON), sends it customer orders, and gives it the ProSol business app and WhatsApp support. ProSol does not promise any number of orders or sales.`],
-    ['Registration fee', `Paid once before going live; not refundable.${reg.waived ? ' Waived in full for this agreement — nothing was paid.' : ''} A discount must be paid back if the Company leaves before the minimum period.`],
-    ['Pricing plan', planTerm],
+    ['Registration fee', `${trial ? 'Paid once at the end of the free trial, counted from the day this agreement is signed' : 'Paid once before going live'}; not refundable.${reg.waived ? ' Waived in full for this agreement — nothing was paid.' : ''} A discount must be paid back if the Company leaves before the minimum period.`],
+    ...(trial ? [['Free trial', `No registration fee is paid during the free trial. The platform fee is still owed to ProSol on every completed order during the trial; the Company may not keep it.`] as [string, string]] : []),
+    ['Platform fee', planTerm],
     ['Featured listing', `Optional paid extra for the agreed days; not refunded once started; no guarantee of more orders.`],
     ['Changes to the app', `The Company may request changes but cannot require them. ProSol alone decides, may charge for custom work, and may change its apps and rules at any time.`],
     ['Company responsibilities', `Quality, hygiene and safety of its food or products; halal and allergy information; licences; correct prices and stock; quick order handling; and its riders, including accidents and damage. It pays refunds for its own mistakes.`],
     ['Data, reviews and branding', `Customer details belong to ProSol and are used only to deliver orders. Reviews are not removed on request. ProSol may show the Company’s name, logo and photos. The Company is responsible for its own logins.`],
     ['Pause or removal', `For unpaid money, many rejected or cancelled orders, complaints, fake orders, misconduct, or breaking the law or this agreement.`],
     ['Servers and apps', `ProSol is responsible for keeping its servers and apps running: if they go down, that is ProSol’s responsibility and ProSol fixes it as fast as possible. ProSol is not liable for customer actions.`],
-    ['Length and ending', `Renews monthly for at least the minimum period. Either side ends it with written notice for the notice period (WhatsApp counts). ${early ? early.trim() + ' ' : ''}Nothing is refunded; all money owed is paid on ending.`],
+    ['Length and ending', `Renews monthly for at least the minimum period. Either side ends it with written notice for the notice period (WhatsApp counts). Nothing is refunded; all money owed is paid on ending.`],
     ['Taxes and disputes', `Fees exclude government taxes. Disputes: talk first, then arbitration or the courts of ${esc(c.court_city || 'Narowal')}, under Pakistani law. This is the whole agreement; changes must be in writing.`],
   ]
 
@@ -137,7 +135,7 @@ export function contractHtml(c: ContractData) {
   .sig { border-bottom: .7px solid #1d1d1f; height: 30px; margin-bottom: 3px; }
   .sign div div.t { line-height: 1.4; font-size: 7.8pt; } .sign .t b { font-size: 8.6pt; } .sign .t span { color: #8A8A90; }
   .foot { position: absolute; left: 14mm; bottom: 6mm; font-size: 7.5pt; color: #8A8A90; }
-  </style></head><body${featured || has(c.notes) || !plan ? ' class="dense"' : ''}><div class="sheet">
+  </style></head><body${featured || has(c.notes) || trial > 0 ? ' class="dense"' : ''}><div class="sheet">
   <header>
     <div class="brand"><img src="${PROSOL_LOGO}" alt="ProSol"/><div><b>${PROSOL.name}</b><span>${PROSOL.email} · ${PROSOL.phone}</span></div></div>
     <div class="doc"><b>AGREEMENT</b><span>${no ? esc(no) : 'A-' + line(46)} · v1</span></div>
@@ -159,7 +157,7 @@ export function contractHtml(c: ContractData) {
         <span class="k">Agreement</span><span class="v">${no ? esc(no) : line(110)}</span>
         <span class="k">Business type</span><span class="v">${esc(type)}</span>
         <span class="k">Start date</span><span class="v">${has(c.start_date) ? esc(fmtDate(c.start_date)) : line(110)}</span>
-        <span class="k">Pricing plan</span><span class="v">${isMonthly ? 'Monthly fee' : isPerOrder ? 'Fee per order' : `${tick(false)}Monthly &nbsp; ${tick(false)}Per order`}</span>
+        <span class="k">Free trial</span><span class="v">${trial ? `${trial} month${trial === 1 ? '' : 's'}` : 'None'}</span>
         <span class="k">Minimum period</span><span class="v">${minTerm === null ? line(26) : minTerm} months</span>
         <span class="k">Notice period</span><span class="v">${notice} days</span>
         <span class="k">Grace period</span><span class="v">${grace} days</span>
@@ -170,16 +168,14 @@ export function contractHtml(c: ContractData) {
   <table>
     <thead><tr><th>DESCRIPTION</th><th>BILLING</th><th class="r">AMOUNT</th></tr></thead>
     <tbody>
-      ${row('Registration fee', 'One time · not refundable', 'On signing', amount(reg.fee))}
-      ${reg.pct > 0 && reg.fee !== null ? row(`Registration discount (${reg.pct}%)`, reg.waived ? 'Waived in full — nothing paid for registration' : '', 'On signing', `− ${pkr(reg.off)}`) : ''}
-      ${isPerOrder ? '' : row(`${plan ? '' : tick(false)}Monthly fee${plan ? '' : ' — plan A'}`, `Paid in advance${plan ? '' : ' · no fee per order'}`, `By the ${dayOf(c.due_day)} of each month`, amount(monthly))}
-      ${isMonthly ? '' : row(`${plan ? '' : tick(false)}Platform fee per order${plan ? '' : ' — plan B'}`, `No monthly fee · paid by customers on each order, collected by the Company’s riders for ProSol`, `Monthly total by the ${dayOf(c.due_day)} of the next month`, `${pkr(pf)} / order`)}
+      ${row('Registration fee', 'One time · not refundable', regWhen, amount(reg.fee))}
+      ${reg.pct > 0 && reg.fee !== null ? row(`Registration discount (${reg.pct}%)`, reg.waived ? 'Waived in full — nothing paid for registration' : '', regWhen, `− ${pkr(reg.off)}`) : ''}
+      ${row('Platform fee per order', `Paid by customers on each order, collected by the Company’s riders for ProSol${trial ? ' · also during the free trial' : ''}`, `Monthly total by the ${dayOf(c.due_day)} of the next month`, `${pkr(pf)} / order`)}
       ${featured ? row('Featured listing', 'Optional', `${fDays} days`, amount(fFee)) : ''}
     </tbody>
   </table>
   <div class="totals">
-    <div><span>Registration (after discount)</span><span>${reg.waived ? 'Waived' : reg.net === null ? `PKR ${line(56)}` : pkr(reg.net)}</span></div>
-    ${isPerOrder ? '' : `<div><span>First month${plan ? '' : ' (plan A)'}</span><span>${amount(monthly, 56)}</span></div>`}
+    <div><span>${trial ? 'Registration · after free trial' : 'Registration (after discount)'}</span><span>${reg.waived ? 'Waived' : reg.net === null ? `PKR ${line(56)}` : pkr(reg.net)}</span></div>
     ${featured ? `<div><span>Featured listing</span><span>${amount(fFee, 56)}</span></div>` : ''}
     <div class="grand"><span>Due on signing</span><span>${total === null ? `PKR ${line(60)}` : pkr(total)}</span></div>
   </div>

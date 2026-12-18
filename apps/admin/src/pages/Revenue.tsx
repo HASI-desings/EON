@@ -76,7 +76,7 @@ export function Revenue() {
               <div key={co.id} className="card" style={{ padding: 18 }}>
                 <div className="row between" style={{ flexWrap: 'wrap', gap: 10 }}>
                   <div><b style={{ fontSize: 17 }}>{co.name}</b>
-                    <div className="muted" style={{ fontSize: 13 }}>{co.contract ? `Agreement A-${String(co.contract.no).padStart(5, '0')} · ${co.contract.pricing_plan === 'per_order' ? `${formatRs(co.contract.platform_fee_per_order ?? 20)} per order` : `${formatRs(co.contract.monthly_fee)}/month`} · due on the ${co.contract.due_day}${co.contract.status === 'ended' ? ' · ended' : ''}` : 'No signed agreement — only platform fees are tracked'}
+                    <div className="muted" style={{ fontSize: 13 }}>{co.contract ? `Agreement A-${String(co.contract.no).padStart(5, '0')} · ${formatRs(co.contract.platform_fee_per_order ?? 20)} per order · due on the ${co.contract.due_day}${co.contract.status === 'ended' ? ' · ended' : ''}` : 'No signed agreement — only platform fees are tracked'}
                       {co.running_platform_fee > 0 && ` · platform fees this month so far ${formatRs(co.running_platform_fee)}`}</div></div>
                   <div className="row" style={{ gap: 10 }}>
                     <div style={{ textAlign: 'right' }}><div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>Owes now</div>
