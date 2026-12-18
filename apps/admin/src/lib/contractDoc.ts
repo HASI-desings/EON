@@ -114,7 +114,7 @@ export function contractHtml(c: ContractData) {
   .sheet { margin: 0 auto; }
   @media screen { body { background: #EDEDF0; padding: 20px 0; } .sheet { background: #fff; width: 210mm; min-height: 297mm; padding: 12mm 14mm 13mm; box-shadow: 0 8px 30px rgba(0,0,0,.08); } }
   header { display: flex; justify-content: space-between; align-items: flex-start; padding: 0 0 12px; border-bottom: 1px solid #E5E5EA; }
-  .brand { display: flex; align-items: center; gap: 16px; } .brand img { width: 84px; height: auto; }
+  .brand { display: flex; align-items: center; gap: 16px; } .brand img { width: 104px; height: auto; }
   .brand b { display: block; font-size: 13pt; letter-spacing: .01em; } .brand span { color: #8A8A90; font-size: 8pt; }
   .doc { text-align: right; } .doc b { display: block; font-size: 17pt; letter-spacing: .01em; line-height: 1.1; } .doc span { color: #8A8A90; font-size: 8.5pt; }
   .cap { font-size: 6.8pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8A8A90; margin: 0 0 3px; }
